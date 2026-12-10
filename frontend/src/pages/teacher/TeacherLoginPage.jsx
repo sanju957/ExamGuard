@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { ShieldCheck, AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -12,14 +12,24 @@ export const TeacherLoginPage = () => {
     role: 'teacher',
   });
   const [loading, setLoading] = useState(false);
+  const [wakingUp, setWakingUp] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
+  const activeControllerRef = useRef(null);
   const { login, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const from = location.state?.from?.pathname || '/teacher/dashboard';
+
+  useEffect(() => {
+    return () => {
+      if (activeControllerRef.current) {
+        activeControllerRef.current.abort();
+      }
+    };
+  }, []);
 
   const handleChange = (e) => {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -31,40 +41,75 @@ export const TeacherLoginPage = () => {
     setErrorMessage('');
     setSuccessMessage('');
     setLoading(true);
+    setWakingUp(false);
+
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+    let didTimeout = false;
+
+    const wakeTimer = setTimeout(() => {
+      setWakingUp(true);
+    }, 4000);
+
+    const timeoutTimer = setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, 45000);
+
+    const requestOptions = { signal: controller.signal };
 
     try {
       if (isRegister) {
         if (!formData.name.trim()) {
           throw new Error('Please enter your full name');
         }
-        await register({
-          name: formData.name.trim(),
-          email: formData.email.trim(),
-          password: formData.password,
-          role: 'teacher',
-        });
+        await register(
+          {
+            name: formData.name.trim(),
+            email: formData.email.trim(),
+            password: formData.password,
+            role: 'teacher',
+          },
+          requestOptions
+        );
         setSuccessMessage('Account created! Signing you in...');
-        await login({
-          email: formData.email.trim(),
-          password: formData.password,
-        });
+        await login(
+          {
+            email: formData.email.trim(),
+            password: formData.password,
+          },
+          requestOptions
+        );
         navigate(from, { replace: true });
       } else {
-        await login({
-          email: formData.email.trim(),
-          password: formData.password,
-        });
+        await login(
+          {
+            email: formData.email.trim(),
+            password: formData.password,
+          },
+          requestOptions
+        );
         navigate(from, { replace: true });
       }
     } catch (err) {
-      setErrorMessage(
-        err.problem?.detail ||
-        err.data?.detail ||
-        err.message ||
-        (isRegister ? 'Registration failed. Please try again.' : 'Invalid email or password.')
-      );
+      if (didTimeout || err.isTimeout || err.name === 'AbortError') {
+        setErrorMessage('Unable to reach server or invalid credentials. Please try again.');
+      } else {
+        setErrorMessage(
+          err.problem?.detail ||
+          err.data?.detail ||
+          err.message ||
+          'Unable to reach server or invalid credentials. Please try again.'
+        );
+      }
     } finally {
+      clearTimeout(wakeTimer);
+      clearTimeout(timeoutTimer);
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null;
+      }
       setLoading(false);
+      setWakingUp(false);
     }
   };
 
@@ -275,9 +320,18 @@ export const TeacherLoginPage = () => {
             }}
           >
             {loading ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px' }} />
-                <span>Processing...</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
+                <div
+                  className="spinner"
+                  style={{
+                    width: '16px',
+                    height: '16px',
+                    borderWidth: '2px',
+                    borderColor: 'rgba(255, 255, 255, 0.35)',
+                    borderTopColor: '#FFFFFF',
+                  }}
+                />
+                <span>{wakingUp ? 'Waking cloud server (~45s)...' : 'Processing...'}</span>
               </div>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>

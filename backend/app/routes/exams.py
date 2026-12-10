@@ -1,6 +1,6 @@
 """Examination Management Routes."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import logging
 import secrets
 from typing import List, Optional
@@ -36,8 +36,11 @@ EXAM_CODE_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"]
 
 
-def _to_utc(dt) -> Optional[datetime]:
-    """Normalize a datetime object or ISO-8601 string to timezone-aware UTC datetime."""
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _to_ist(dt) -> Optional[datetime]:
+    """Normalize a datetime object or ISO-8601 string to timezone-aware IST."""
     if not dt:
         return None
     if isinstance(dt, str):
@@ -48,14 +51,20 @@ def _to_utc(dt) -> Optional[datetime]:
             cleaned = cleaned[:-1] + "+00:00"
         dt = datetime.fromisoformat(cleaned)
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=timezone.utc).astimezone(IST)
+    return dt.astimezone(IST)
+
+
+def _to_utc(dt) -> Optional[datetime]:
+    """Normalize a datetime object or ISO-8601 string to timezone-aware UTC datetime."""
+    ist_dt = _to_ist(dt)
+    return ist_dt.astimezone(timezone.utc) if ist_dt else None
 
 
 def _format_scheduled_time(dt) -> str:
-    """Format scheduled UTC start datetime clearly for student-facing messages."""
-    utc_dt = _to_utc(dt)
-    return utc_dt.strftime("%b %d, %Y at %I:%M %p UTC") if utc_dt else ""
+    """Format scheduled start datetime clearly in IST for student-facing messages."""
+    ist_dt = _to_ist(dt)
+    return ist_dt.strftime("%b %d, %Y at %I:%M %p IST") if ist_dt else ""
 
 
 async def sync_scheduled_exam_status(db, exam_doc: dict) -> dict:
@@ -63,8 +72,8 @@ async def sync_scheduled_exam_status(db, exam_doc: dict) -> dict:
     if not exam_doc:
         return exam_doc
     if exam_doc.get("status") == "scheduled" and exam_doc.get("scheduled_start"):
-        sched_dt = _to_utc(exam_doc["scheduled_start"])
-        if sched_dt and sched_dt <= datetime.now(timezone.utc):
+        sched_dt = _to_ist(exam_doc["scheduled_start"])
+        if sched_dt and sched_dt <= datetime.now(IST):
             await db["exams"].update_one(
                 {"_id": exam_doc["_id"]},
                 {"$set": {"status": "active"}},
@@ -76,8 +85,8 @@ async def sync_scheduled_exam_status(db, exam_doc: dict) -> dict:
 def _ensure_exam_open_for_students(exam_doc: dict) -> None:
     """Raise 403 Forbidden if a scheduled exam's scheduled_start time is still in the future."""
     if exam_doc and exam_doc.get("status") == "scheduled" and exam_doc.get("scheduled_start"):
-        sched_dt = _to_utc(exam_doc["scheduled_start"])
-        if sched_dt and sched_dt > datetime.now(timezone.utc):
+        sched_dt = _to_ist(exam_doc["scheduled_start"])
+        if sched_dt and sched_dt > datetime.now(IST):
             formatted_time = _format_scheduled_time(sched_dt)
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -236,9 +245,9 @@ async def create_exam(
 
     stored_questions = [q.model_dump() for q in payload.questions] if payload.questions else []
 
-    now_utc = datetime.now(timezone.utc)
-    sched_start_dt = _to_utc(payload.scheduled_start) if payload.scheduled_start else None
-    initial_status = "scheduled" if (sched_start_dt and sched_start_dt > now_utc) else "active"
+    now_ist = datetime.now(IST)
+    sched_start_dt = _to_ist(payload.scheduled_start) if payload.scheduled_start else None
+    initial_status = "scheduled" if (sched_start_dt and sched_start_dt > now_ist) else "active"
 
     # Initialize Exam model
     exam = Exam(

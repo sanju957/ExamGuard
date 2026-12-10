@@ -52,6 +52,7 @@ class Settings(BaseSettings):
 
     # CORS Configuration (supports comma-separated CORS_ORIGINS and ALLOWED_ORIGINS)
     ALLOWED_ORIGINS: List[str] = [
+        "https://smartclassroom-one.vercel.app",
         "https://localhost:5173",
         "http://localhost:5173",
         "http://localhost:3000",
@@ -63,6 +64,7 @@ class Settings(BaseSettings):
     def assemble_cors_origins(cls, v: Any) -> List[str]:
         parsed = _parse_origins(v)
         return parsed if parsed else [
+            "https://smartclassroom-one.vercel.app",
             "https://localhost:5173",
             "http://localhost:5173",
             "http://localhost:3000",

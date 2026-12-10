@@ -51,13 +51,13 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  const login = async (credentials) => {
+  const login = async (credentials, requestOptions = {}) => {
     setError(null);
     try {
-      const res = await authService.login(credentials);
+      const res = await authService.login(credentials, requestOptions);
       setToken(res.access_token);
       // Fetch teacher profile
-      const profile = await authService.getProfile();
+      const profile = await authService.getProfile(requestOptions);
       setUser(profile);
       localStorage.setItem('user', JSON.stringify(profile));
       return { success: true, profile };
@@ -67,10 +67,10 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const register = async (data) => {
+  const register = async (data, requestOptions = {}) => {
     setError(null);
     try {
-      return await authService.register(data);
+      return await authService.register(data, requestOptions);
     } catch (err) {
       setError(err.message || 'Registration failed');
       throw err;

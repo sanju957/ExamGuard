@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.errors import register_error_handlers
 from app.database.connection import db_manager
-from app.routes.auth import router as auth_router
+from app.routes.auth import api_router as api_auth_router, router as auth_router
 from app.routes.exams import api_router as api_exams_router, router as exams_router
 from app.routes.devices import router as devices_router
 from app.routes.events import router as events_router
@@ -28,8 +28,8 @@ logger = logging.getLogger("app.main")
 async def lifespan(app: FastAPI):
     """Application lifespan context manager for startup and shutdown events."""
     logger.info("Initializing %s...", settings.PROJECT_NAME)
-    # Attempt asynchronous database connection
-    await db_manager.connect(timeout_ms=2000)
+    # Attempt asynchronous database connection with 5s fast-fail timeout
+    await db_manager.connect(timeout_ms=5000)
     yield
     # Graceful shutdown: close database client connection pool
     logger.info("Shutting down %s...", settings.PROJECT_NAME)
@@ -43,10 +43,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Configure CORS Middleware using environment configuration, Vercel preview/prod regex, and LAN IP pattern regex
+# Configure CORS Middleware using environment configuration, explicit Vercel/local origins, and preview/LAN regex
+_cors_origins = list(dict.fromkeys([
+    *settings.ALLOWED_ORIGINS,
+    "https://smartclassroom-one.vercel.app",
+    "http://localhost:5173",
+]))
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.ALLOWED_ORIGINS,
+    allow_origins=_cors_origins,
     allow_origin_regex=r"^(https://.*\.vercel\.app|https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?)$",
     allow_credentials=True,
     allow_methods=["*"],
@@ -55,6 +60,7 @@ app.add_middleware(
 
 # Register API Routers
 app.include_router(auth_router)
+app.include_router(api_auth_router)
 app.include_router(exams_router)
 app.include_router(api_exams_router)
 app.include_router(devices_router)

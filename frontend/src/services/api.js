@@ -3,17 +3,21 @@
  * Handles base URLs, JWT injection, RFC 7807 problem details parsing, and auth expiration.
  */
 
+const DEFAULT_CLOUD_API_URL = 'https://smartclassroom-rnoq.onrender.com';
+
 export const getApiBaseUrl = () => {
   const envUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
   if (envUrl && envUrl.trim() !== '') {
     return envUrl.trim().replace(/\/+$/, '');
   }
-  if (typeof window !== 'undefined' && window.location) {
-    const host = window.location.hostname || 'localhost';
-    const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
-    return `${protocol}//${host}:8000`;
+  if (!import.meta.env.PROD && typeof window !== 'undefined' && window.location) {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
+      return `${protocol}//${host}:8000`;
+    }
   }
-  return 'https://localhost:8000';
+  return DEFAULT_CLOUD_API_URL.replace(/\/+$/, '');
 };
 
 export const getWsBaseUrl = () => {
@@ -29,12 +33,17 @@ export const getWsBaseUrl = () => {
       .replace(/^https:\/\//i, 'wss://')
       .replace(/^http:\/\//i, 'ws://');
   }
-  if (typeof window !== 'undefined' && window.location) {
-    const host = window.location.hostname || 'localhost';
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${host}:8000`;
+  if (!import.meta.env.PROD && typeof window !== 'undefined' && window.location) {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${protocol}//${host}:8000`;
+    }
   }
-  return 'wss://localhost:8000';
+  return DEFAULT_CLOUD_API_URL
+    .replace(/\/+$/, '')
+    .replace(/^https:\/\//i, 'wss://')
+    .replace(/^http:\/\//i, 'ws://');
 };
 
 const API_BASE_URL = getApiBaseUrl();
@@ -63,9 +72,10 @@ class ApiClient {
 
   async request(endpoint, options = {}) {
     const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+    const { timeoutMs, signal: externalSignal, ...fetchOptions } = options;
     const headers = {
       'Content-Type': 'application/json',
-      ...options.headers,
+      ...fetchOptions.headers,
     };
 
     const token = this.getToken();
@@ -73,9 +83,32 @@ class ApiClient {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
+    const controller = new AbortController();
+    let timedOut = false;
+    let timeoutId = null;
+
+    const handleExternalAbort = () => {
+      controller.abort();
+    };
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', handleExternalAbort, { once: true });
+      }
+    }
+
+    if (typeof timeoutMs === 'number' && timeoutMs > 0) {
+      timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+    }
+
     const config = {
-      ...options,
+      ...fetchOptions,
       headers,
+      signal: controller.signal,
     };
 
     try {
@@ -118,12 +151,25 @@ class ApiClient {
 
       return data;
     } catch (err) {
+      if (err.name === 'AbortError') {
+        const timeoutErr = new Error(
+          'Unable to reach server or invalid credentials. Please try again.'
+        );
+        timeoutErr.status = timedOut ? 408 : 0;
+        timeoutErr.isTimeout = true;
+        throw timeoutErr;
+      }
       if (!err.status && err.name === 'TypeError' && err.message.includes('fetch')) {
         const netErr = new Error('Network error: Unable to reach monitoring backend server.');
         netErr.status = 0;
         throw netErr;
       }
       throw err;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', handleExternalAbort);
+      }
     }
   }
 

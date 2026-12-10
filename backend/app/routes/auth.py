@@ -1,5 +1,6 @@
 """Authentication Routes for Teacher / Proctor Accounts."""
 
+import asyncio
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -21,9 +22,16 @@ from app.schemas.teacher import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+api_router = APIRouter(prefix="/api/auth", tags=["Authentication API"])
 
 
 @router.post(
+    "/register",
+    response_model=TeacherResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Register a new teacher or proctor",
+)
+@api_router.post(
     "/register",
     response_model=TeacherResponse,
     status_code=status.HTTP_201_CREATED,
@@ -48,8 +56,8 @@ async def register_teacher(payload: TeacherRegisterRequest):
             detail="A teacher with this email is already registered",
         )
 
-    # Securely hash password
-    hashed_pwd = hash_password(payload.password)
+    # Securely hash password without blocking the async event loop
+    hashed_pwd = await asyncio.to_thread(hash_password, payload.password)
 
     # Instantiate teacher model
     new_teacher = Teacher(
@@ -79,6 +87,12 @@ async def register_teacher(payload: TeacherRegisterRequest):
     status_code=status.HTTP_200_OK,
     summary="Authenticate teacher and obtain JWT access token",
 )
+@api_router.post(
+    "/login",
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Authenticate teacher and obtain JWT access token",
+)
 async def login_teacher(payload: TeacherLoginRequest):
     """Authenticate teacher credentials and issue JWT bearer token."""
     db = db_manager.get_database()
@@ -99,8 +113,9 @@ async def login_teacher(payload: TeacherLoginRequest):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Verify password against stored hash
-    if not verify_password(payload.password, teacher_doc["password_hash"]):
+    # Verify password against stored hash without blocking the async event loop
+    is_valid = await asyncio.to_thread(verify_password, payload.password, teacher_doc["password_hash"])
+    if not is_valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -121,6 +136,12 @@ async def login_teacher(payload: TeacherLoginRequest):
 
 
 @router.get(
+    "/me",
+    response_model=TeacherResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get current authenticated teacher profile",
+)
+@api_router.get(
     "/me",
     response_model=TeacherResponse,
     status_code=status.HTTP_200_OK,

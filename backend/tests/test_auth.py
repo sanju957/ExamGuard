@@ -99,3 +99,32 @@ def test_teacher_registration_and_login_flow():
         # 8. Access /auth/me with forged token -> 401
         res_forged = client.get("/auth/me", headers={"Authorization": "Bearer forged.invalid.token"})
         assert res_forged.status_code == 401
+
+
+def test_health_and_api_auth_login():
+    """Verify /health and /api/auth/* aliases respond immediately without hanging."""
+    with TestClient(app) as client:
+        health_res = client.get("/health")
+        assert health_res.status_code == 200
+        assert health_res.json()["status"] == "ok"
+
+        unique_id = uuid.uuid4().hex[:8]
+        test_email = f"api_prof_{unique_id}@university.edu"
+        password = "FastLoginCheck123!"
+
+        reg_res = client.post(
+            "/api/auth/register",
+            json={"name": "Prof. Ada", "email": test_email, "password": password, "role": "teacher"},
+        )
+        assert reg_res.status_code == 201, reg_res.text
+
+        login_res = client.post(
+            "/api/auth/login",
+            json={"email": test_email, "password": password},
+        )
+        assert login_res.status_code == 200, login_res.text
+        token = login_res.json()["access_token"]
+
+        me_res = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert me_res.status_code == 200
+        assert me_res.json()["email"] == test_email

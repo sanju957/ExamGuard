@@ -20,7 +20,7 @@ class DatabaseManager:
         self.db = None
         self.is_connected: bool = False
 
-    async def connect(self, timeout_ms: int = 2000) -> bool:
+    async def connect(self, timeout_ms: int = 5000) -> bool:
         """Initialize the async MongoDB client and ping the server."""
         # Reuse existing connection if active and responsive
         if self.is_connected and self.client is not None:
@@ -35,7 +35,11 @@ class DatabaseManager:
 
         try:
             logger.info("Connecting to MongoDB at: %s", settings.MONGODB_URL)
-            client_kwargs = {"serverSelectionTimeoutMS": timeout_ms}
+            client_kwargs = {
+                "serverSelectionTimeoutMS": timeout_ms,
+                "connectTimeoutMS": timeout_ms,
+                "socketTimeoutMS": 10000,
+            }
             if settings.MONGODB_URL.strip().startswith("mongodb+srv://"):
                 client_kwargs["tlsCAFile"] = certifi.where()
 

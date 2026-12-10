@@ -1,20 +1,20 @@
 import api from './api';
 
 export const authService = {
-  async login(credentials) {
-    const data = await api.post('/auth/login', credentials);
+  async login(credentials, options = {}) {
+    const data = await api.post('/auth/login', credentials, options);
     if (data?.access_token) {
       api.setToken(data.access_token);
     }
     return data;
   },
 
-  async register(teacherData) {
-    return api.post('/auth/register', teacherData);
+  async register(teacherData, options = {}) {
+    return api.post('/auth/register', teacherData, options);
   },
 
-  async getProfile() {
-    return api.get('/auth/me');
+  async getProfile(options = {}) {
+    return api.get('/auth/me', options);
   },
 
   logout() {
