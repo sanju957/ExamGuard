@@ -40,8 +40,24 @@ export const StudentExamDashboard = () => {
   const [examAnswers, setExamAnswers] = useState({ q1: '', q2: '', q3: '' });
   const [savedStatus, setSavedStatus] = useState('');
 
+  // Security deterrence & screen-blur shield state
+  const [isScreenBlurred, setIsScreenBlurred] = useState(false);
+  const [securityToast, setSecurityToast] = useState('');
+  const toastTimerRef = useRef(null);
+  const keyBlurTimerRef = useRef(null);
+
   // Telemetry throttle ref to prevent event floods
   const lastEventTimeRef = useRef({});
+
+  // Detect mobile devices or browsers without screen-capture support
+  const isMobileDevice =
+    typeof navigator !== 'undefined' &&
+    (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && typeof window !== 'undefined' && window.innerWidth < 1024));
+  const canShareScreen =
+    !isMobileDevice &&
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
 
   // Fetch sanitized exam paper (answers & explanations stripped server-side)
   useEffect(() => {
@@ -64,13 +80,14 @@ export const StudentExamDashboard = () => {
   }, [isInExam, navigate]);
 
   // Safe wrapper for recording telemetry
-  const logTelemetry = async (type, desc, appName = 'Student Client') => {
+  const logTelemetry = async (type, desc, appName = 'Student Client', throttleKey = null) => {
+    const key = throttleKey || type;
     const now = Date.now();
-    // Throttle same event type to max once every 2 seconds
-    if (lastEventTimeRef.current[type] && now - lastEventTimeRef.current[type] < 2000) {
+    // Throttle identical event key to max once every 2 seconds
+    if (lastEventTimeRef.current[key] && now - lastEventTimeRef.current[key] < 2000) {
       return;
     }
-    lastEventTimeRef.current[type] = now;
+    lastEventTimeRef.current[key] = now;
 
     try {
       await recordEvent(type, desc, appName);
@@ -79,7 +96,27 @@ export const StudentExamDashboard = () => {
     }
   };
 
-  // Automated Background Telemetry Listeners
+  const triggerSecurityWarning = (telemetryDesc = 'Copy/Paste blocked', blurTemporary = false) => {
+    setSecurityToast('Copying, pasting, and screenshots are disabled during the exam.');
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setSecurityToast('');
+    }, 4000);
+
+    if (blurTemporary) {
+      setIsScreenBlurred(true);
+      if (keyBlurTimerRef.current) clearTimeout(keyBlurTimerRef.current);
+      keyBlurTimerRef.current = setTimeout(() => {
+        if (typeof document !== 'undefined' && !document.hidden && document.hasFocus()) {
+          setIsScreenBlurred(false);
+        }
+      }, 3500);
+    }
+
+    logTelemetry('window_blur', telemetryDesc, 'SecurityGuard', `sec_${telemetryDesc}`);
+  };
+
+  // Automated Background Telemetry + Anti-Copy / Anti-Paste / Screenshot Deterrence Listeners
   useEffect(() => {
     if (!session?.deviceId) return;
 
@@ -94,19 +131,69 @@ export const StudentExamDashboard = () => {
     // Tab switch listener
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        logTelemetry('tab_switch', 'Browser tab lost visibility / switched tab');
+        setIsScreenBlurred(true);
+        setSecurityToast('Copying, pasting, and screenshots are disabled during the exam.');
+        logTelemetry('tab_switch', 'Screenshot attempt / Focus lost: Browser tab lost visibility', 'SecurityGuard', 'vis_hidden');
       } else {
+        setIsScreenBlurred(false);
         logTelemetry('window_focus', 'Browser tab returned to active view');
       }
     };
 
     // Window blur & focus listeners
     const handleBlur = () => {
-      logTelemetry('window_blur', 'Window lost focus / switched application window');
+      setIsScreenBlurred(true);
+      setSecurityToast('Copying, pasting, and screenshots are disabled during the exam.');
+      logTelemetry('window_blur', 'Screenshot attempt / Focus lost: Window lost focus', 'SecurityGuard', 'win_blur');
     };
 
     const handleFocus = () => {
+      setIsScreenBlurred(false);
       logTelemetry('window_focus', 'Window regained focus');
+    };
+
+    // Clipboard, context menu, selection, and drag blockers
+    const handleClipboardBlock = (e) => {
+      e.preventDefault();
+      triggerSecurityWarning(`Copy/Paste blocked (${e.type})`, false);
+    };
+
+    const handleInteractionBlock = (e) => {
+      if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) {
+        if (e.type === 'selectstart') return;
+      }
+      e.preventDefault();
+    };
+
+    const handleRestrictedKeys = (e) => {
+      const key = (e.key || '').toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+
+      const isPrintScreen = e.key === 'PrintScreen' || e.code === 'PrintScreen';
+      const isMacScreenshot = e.metaKey && e.shiftKey && ['3', '4', '5'].includes(e.key);
+      const isPrintShortcut = mod && key === 'p';
+      const isCopyPasteShortcut = mod && ['c', 'v', 'x', 'a', 's', 'u'].includes(key);
+      const isDevToolsShortcut =
+        e.key === 'F12' || (mod && e.shiftKey && ['i', 'j', 'c'].includes(key));
+
+      if (isPrintScreen || isMacScreenshot || isPrintShortcut) {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerSecurityWarning(
+          `Screenshot attempt / Focus lost (${isPrintScreen ? 'PrintScreen' : isPrintShortcut ? 'Print' : 'ScreenCapture'})`,
+          true
+        );
+        return;
+      }
+
+      if (isCopyPasteShortcut || isDevToolsShortcut) {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerSecurityWarning(
+          `Copy/Paste blocked (${isDevToolsShortcut ? 'DevTools shortcut' : `Shortcut ${key.toUpperCase()}`})`,
+          false
+        );
+      }
     };
 
     // Fullscreen exit listener
@@ -130,15 +217,33 @@ export const StudentExamDashboard = () => {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleBlur);
     window.addEventListener('focus', handleFocus);
+    document.addEventListener('copy', handleClipboardBlock);
+    document.addEventListener('cut', handleClipboardBlock);
+    document.addEventListener('paste', handleClipboardBlock);
+    document.addEventListener('contextmenu', handleInteractionBlock);
+    document.addEventListener('dragstart', handleInteractionBlock);
+    document.addEventListener('selectstart', handleInteractionBlock);
+    window.addEventListener('keydown', handleRestrictedKeys, true);
+    window.addEventListener('keyup', handleRestrictedKeys, true);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
 
     return () => {
       clearInterval(heartbeatInterval);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (keyBlurTimerRef.current) clearTimeout(keyBlurTimerRef.current);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('copy', handleClipboardBlock);
+      document.removeEventListener('cut', handleClipboardBlock);
+      document.removeEventListener('paste', handleClipboardBlock);
+      document.removeEventListener('contextmenu', handleInteractionBlock);
+      document.removeEventListener('dragstart', handleInteractionBlock);
+      document.removeEventListener('selectstart', handleInteractionBlock);
+      window.removeEventListener('keydown', handleRestrictedKeys, true);
+      window.removeEventListener('keyup', handleRestrictedKeys, true);
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
@@ -290,7 +395,47 @@ export const StudentExamDashboard = () => {
   if (!session) return null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '850px', margin: '0 auto', width: '100%' }}>
+    <div
+      className="exam-protected-surface select-none"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1.5rem',
+        maxWidth: '850px',
+        margin: '0 auto',
+        width: '100%',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
+      }}
+    >
+      {/* Non-blocking anti-copy / screenshot warning toast */}
+      {securityToast && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            bottom: '1.25rem',
+            right: '1.25rem',
+            zIndex: 10050,
+            maxWidth: '380px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.6rem',
+            padding: '0.8rem 1rem',
+            borderRadius: '10px',
+            background: '#991B1B',
+            color: '#FFFFFF',
+            fontSize: '0.84rem',
+            fontWeight: 600,
+            boxShadow: '0 10px 25px rgba(15, 23, 42, 0.25)',
+          }}
+        >
+          <AlertCircle size={17} style={{ flexShrink: 0 }} />
+          <span>{securityToast}</span>
+        </div>
+      )}
+
       {/* Active Exam Status Header */}
       <div
         className="card"
@@ -326,7 +471,7 @@ export const StudentExamDashboard = () => {
                 Active Examination Session
               </h1>
               <StatusBadge status="online" label="Proctored" />
-              {isSharingScreen && (
+              {canShareScreen && isSharingScreen && (
                 <span
                   className="badge badge-success"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem' }}
@@ -346,55 +491,78 @@ export const StudentExamDashboard = () => {
               )}
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-              Candidate: <strong>{session.studentName}</strong> ({session.studentIdentifier}) &bull; Exam Code: <code style={{ fontWeight: 700, color: 'var(--primary, #4285D4)', fontSize: '0.85rem' }}>{session.examCode || 'N/A'}</code> &bull; Exam ID: <code>{session.examId}</code>
+              Candidate: <strong>{session.studentName}</strong> ({session.studentIdentifier}) &bull; Exam Code:{' '}
+              <code style={{ fontWeight: 700, color: 'var(--primary, #0284C7)', fontSize: '0.85rem', letterSpacing: '0.08em' }}>
+                {(session.examCode || '').replace(/-/g, '') || 'N/A'}
+              </code>
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-          {/* Native Screen Share Button */}
-          <button
-            type="button"
-            className={`btn btn-sm ${isSharingScreen ? 'btn-danger' : 'btn-secondary'}`}
-            onClick={handleToggleScreenShare}
-            title={isSharingScreen ? 'Stop screen sharing' : 'Share your screen for proctoring verification'}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            {isSharingScreen ? <VideoOff size={15} /> : <Video size={15} />}
-            <span>{isSharingScreen ? 'Stop Screen' : 'Share Screen'}</span>
-          </button>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.45rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+            {/* Native Screen Share Button (Desktop / Laptop only) */}
+            {canShareScreen && (
+              <button
+                type="button"
+                className={`btn btn-sm ${isSharingScreen ? 'btn-danger' : 'btn-secondary'}`}
+                onClick={handleToggleScreenShare}
+                title={isSharingScreen ? 'Stop screen sharing' : 'Share your screen for proctoring verification'}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+              >
+                {isSharingScreen ? <VideoOff size={15} /> : <Video size={15} />}
+                <span>{isSharingScreen ? 'Stop Screen' : 'Share Screen'}</span>
+              </button>
+            )}
 
-          {/* Native Webcam Share Button */}
-          <button
-            type="button"
-            className={`btn btn-sm ${isSharingCamera ? 'btn-danger' : 'btn-secondary'}`}
-            onClick={handleToggleCamera}
-            title={isSharingCamera ? 'Stop camera proctoring' : 'Enable your camera for candidate monitoring'}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            {isSharingCamera ? <CameraOff size={15} /> : <Camera size={15} />}
-            <span>{isSharingCamera ? 'Stop Camera' : 'Share Camera'}</span>
-          </button>
+            {/* Native Webcam Share Button */}
+            <button
+              type="button"
+              className={`btn btn-sm ${isSharingCamera ? 'btn-danger' : 'btn-secondary'}`}
+              onClick={handleToggleCamera}
+              title={isSharingCamera ? 'Stop camera proctoring' : 'Enable your camera for candidate monitoring'}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+            >
+              {isSharingCamera ? <CameraOff size={15} /> : <Camera size={15} />}
+              <span>{isSharingCamera ? 'Stop Camera' : 'Share Camera'}</span>
+            </button>
 
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={toggleFullscreen}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-            <span>{isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}</span>
-          </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={toggleFullscreen}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+            >
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              <span>{isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}</span>
+            </button>
 
-          <button
-            type="button"
-            className="btn btn-danger btn-sm"
-            onClick={handleFinishExam}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <LogOut size={15} />
-            <span>Finish & Submit</span>
-          </button>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={handleFinishExam}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+            >
+              <LogOut size={15} />
+              <span>Finish & Submit</span>
+            </button>
+          </div>
+
+          {!canShareScreen && (
+            <div
+              style={{
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                color: '#0369A1',
+                background: '#F0F9FF',
+                border: '1px solid #BAE6FD',
+                borderRadius: '9999px',
+                padding: '0.2rem 0.65rem',
+              }}
+            >
+              Mobile browser: Front camera &amp; tab-switch proctoring active.
+            </div>
+          )}
         </div>
       </div>
 
@@ -455,7 +623,7 @@ export const StudentExamDashboard = () => {
       )}
 
       {/* Screen Sharing Active Banner */}
-      {isSharingScreen && (
+      {canShareScreen && isSharingScreen && (
         <div
           style={{
             display: 'flex',
@@ -553,8 +721,66 @@ export const StudentExamDashboard = () => {
         </div>
       )}
 
-      {/* Examination Questions Assessment Workspace */}
-      <div className="card" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {/* Examination Questions Assessment Workspace with Blur Deterrence Shield */}
+      <div
+        className="card select-none"
+        style={{
+          padding: '2rem',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '1.5rem',
+          position: 'relative',
+          overflow: 'hidden',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
+        }}
+      >
+        {isScreenBlurred && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 20,
+              background: 'rgba(15, 23, 42, 0.72)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.85rem',
+              padding: '2rem',
+              textAlign: 'center',
+              color: '#FFFFFF',
+            }}
+          >
+            <ShieldCheck size={38} color="#38BDF8" />
+            <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>
+              Protected Exam Screen — Return to Exam
+            </div>
+            <p style={{ fontSize: '0.85rem', color: '#E2E8F0', maxWidth: '400px', margin: 0 }}>
+              Window focus changes, printing, and screenshot shortcuts are monitored and logged to your instructor.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setIsScreenBlurred(false)}
+            >
+              Return to Exam
+            </button>
+          </div>
+        )}
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '1.5rem',
+            filter: isScreenBlurred ? 'blur(12px)' : 'none',
+            transition: 'filter 0.15s ease',
+            pointerEvents: isScreenBlurred ? 'none' : 'auto',
+          }}
+        >
         <div style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem' }}>
           <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.25rem' }}>
             {examPaper?.title || 'Examination Assessment Paper'}
@@ -680,6 +906,7 @@ export const StudentExamDashboard = () => {
             </button>
           </div>
         </form>
+        </div>
       </div>
     </div>
   );

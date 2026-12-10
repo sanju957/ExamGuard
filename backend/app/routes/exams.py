@@ -2,7 +2,10 @@
 
 from datetime import datetime, timedelta, timezone
 import logging
+import random
+import re
 import secrets
+import string
 from typing import List, Optional
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -32,8 +35,12 @@ router = APIRouter(prefix="/exams", tags=["Examinations"])
 api_router = APIRouter(prefix="/api/exams", tags=["Examinations API"])
 
 VALID_STATUSES = {"scheduled", "active", "completed", "cancelled"}
-EXAM_CODE_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"]
+
+
+def normalize_exam_code(raw_code: Optional[str]) -> str:
+    """Normalize incoming student exam codes to strictly up to 5 uppercase letters."""
+    return re.sub(r"[^A-Z]", "", (raw_code or "").strip().upper())[:5]
 
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -199,13 +206,16 @@ def _compute_submission_metrics(questions: list, answers_raw) -> dict:
 
 
 async def generate_unique_exam_code(db) -> str:
-    """Generate a unique human-friendly exam code in EG-XXXX format (excludes 0, O, 1, I)."""
-    for _ in range(100):
-        code = "EG-" + "".join(secrets.choice(EXAM_CODE_CHARS) for _ in range(4))
+    """Generate a unique 5-letter uppercase English exam code (e.g., KTRMP, VTMQX)."""
+    for _ in range(200):
+        code = "".join(random.choices(string.ascii_uppercase, k=5))
         existing = await db["exams"].find_one({"exam_code": code})
         if not existing:
             return code
-    return f"EG-{secrets.token_hex(2).upper()}"
+    while True:
+        code = "".join(secrets.choice(string.ascii_uppercase) for _ in range(5))
+        if not await db["exams"].find_one({"exam_code": code}):
+            return code
 
 
 def parse_object_id(id_str: str, resource_name: str = "Exam") -> ObjectId:
@@ -349,8 +359,8 @@ async def get_exam_by_code(exam_code: str):
             detail="Database service is unavailable",
         )
 
-    code = exam_code.strip().upper()
-    doc = await db["exams"].find_one({"exam_code": code})
+    code = normalize_exam_code(exam_code)
+    doc = await db["exams"].find_one({"exam_code": code}) if code else None
     if not doc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

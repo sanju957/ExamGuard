@@ -7,7 +7,8 @@ export const studentService = {
   },
 
   async getExamByCode(code) {
-    return api.get(`/exams/code/${encodeURIComponent(code.trim().toUpperCase())}`);
+    const cleanCode = (code || '').replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 5);
+    return api.get(`/exams/code/${encodeURIComponent(cleanCode)}`);
   },
 
   async updateDeviceStatus(deviceId, connectionStatus) {

@@ -895,3 +895,22 @@ p { color: var(--text-muted); }
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   Student Examination Anti-Copy & Touch-Callout Deterrence
+   ========================================================================== */
+.select-none,
+.exam-protected-surface,
+.exam-protected-surface * {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.exam-protected-surface input[type="text"],
+.exam-protected-surface textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}

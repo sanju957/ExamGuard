@@ -8,8 +8,11 @@ export const StudentJoinPage = () => {
   const [searchParams] = useSearchParams();
   const { joinExam, isSubmitting, error, clearError } = useStudent();
 
-  // Pre-fill exam code from query params if passed (?code=EG-XXXX or ?exam_code=EG-XXXX)
-  const initialCode = (searchParams.get('code') || searchParams.get('exam_code') || '').toUpperCase();
+  // Pre-fill exam code from query params if passed (?code=VTMQX or ?exam_code=VTMQX)
+  const initialCode = (searchParams.get('code') || searchParams.get('exam_code') || '')
+    .replace(/[^a-zA-Z]/g, '')
+    .toUpperCase()
+    .slice(0, 5);
   const initialExamId = searchParams.get('exam_id') || '';
 
   // Detect basic device name from navigator
@@ -30,8 +33,11 @@ export const StudentJoinPage = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    // Auto-uppercase exam code as typed
-    const formattedValue = name === 'examCode' ? value.toUpperCase() : value;
+    // Enforce strictly 5 uppercase English letters for exam code
+    const formattedValue =
+      name === 'examCode'
+        ? value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 5)
+        : value;
     setFormData((prev) => ({ ...prev, [name]: formattedValue }));
     if (localError) setLocalError('');
     clearError();
@@ -160,8 +166,9 @@ export const StudentJoinPage = () => {
                 id="examCode"
                 name="examCode"
                 type="text"
+                maxLength={5}
                 required={!formData.examId}
-                placeholder="e.g. EG-4829"
+                placeholder="Enter 5-letter code (e.g. VTMQX)"
                 value={formData.examCode}
                 onChange={handleChange}
                 className="form-control"
@@ -170,13 +177,13 @@ export const StudentJoinPage = () => {
                   fontFamily: 'monospace',
                   fontSize: '1.05rem',
                   fontWeight: 600,
-                  letterSpacing: '0.05em',
+                  letterSpacing: '0.12em',
                   textTransform: 'uppercase',
                 }}
               />
             </div>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem', display: 'block' }}>
-              Ask your teacher for the 7-character code (e.g. EG-4829)
+              Ask your teacher for the 5-letter exam code (e.g. VTMQX)
             </span>
           </div>
 

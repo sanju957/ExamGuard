@@ -174,8 +174,8 @@ def test_exam_code_generation_and_lookup():
         exam_code = data["exam_code"]
         assert exam_code is not None
 
-        # Format: EG-XXXX (4 uppercase alphanumeric excluding 0, O, 1, I)
-        assert re.match(r"^EG-[2-9A-HJ-NP-Z]{4}$", exam_code)
+        # Format: strictly 5 uppercase English letters (no hyphens, no digits)
+        assert re.match(r"^[A-Z]{5}$", exam_code)
 
         # 2. Public lookup via GET /exams/code/{exam_code}
         res_lookup = client.get(f"/exams/code/{exam_code}")
@@ -185,13 +185,13 @@ def test_exam_code_generation_and_lookup():
         assert lookup_data["exam_code"] == exam_code
         assert lookup_data["title"] == "Computer Networks Final"
 
-        # 3. Case-insensitive lookup (e.g. lowercase)
-        res_lower = client.get(f"/exams/code/{exam_code.lower()}")
+        # 3. Case-insensitive & symbol-stripped lookup (e.g. lowercase + hyphen/spaces)
+        res_lower = client.get(f"/exams/code/ {exam_code[:2].lower()}-{exam_code[2:].lower()} ")
         assert res_lower.status_code == 200
         assert res_lower.json()["exam_id"] == data["id"]
 
         # 4. Invalid / non-existent code lookup -> 404
-        res_invalid = client.get("/exams/code/EG-NONEXISTENT")
+        res_invalid = client.get("/exams/code/ZZZZZ")
         assert res_invalid.status_code == 404
         assert "invalid exam code" in res_invalid.json()["detail"].lower()
 

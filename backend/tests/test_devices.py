@@ -199,15 +199,16 @@ def test_register_device_with_exam_code():
         exam_id = res_exam.json()["id"]
         exam_code = res_exam.json()["exam_code"]
         assert exam_code is not None
+        assert len(exam_code) == 5 and exam_code.isalpha() and exam_code.isupper()
 
-        # 1. Register with exam_code (using lowercase with extra whitespace)
+        # 1. Register with exam_code (using lowercase with extra whitespace and hyphen)
         res_reg = client.post(
             "/devices/register",
             json={
                 "student_name": "Ada Lovelace",
                 "student_identifier": "CS-ADA-1815",
                 "device_name": "Analytical-Engine",
-                "exam_code": f"  {exam_code.lower()}  ",
+                "exam_code": f"  {exam_code[:2].lower()}-{exam_code[2:].lower()}  ",
             },
         )
         assert res_reg.status_code == 201
@@ -222,7 +223,7 @@ def test_register_device_with_exam_code():
                 "student_name": "Ada Lovelace",
                 "student_identifier": "CS-ADA-1815",
                 "device_name": "Analytical-Engine",
-                "exam_code": "EG-FAKE",
+                "exam_code": "ZZZZZ",
             },
         )
         assert res_invalid.status_code == 404

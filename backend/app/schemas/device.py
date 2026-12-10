@@ -12,7 +12,7 @@ class DeviceConnectRequest(BaseModel):
     student_identifier: str = Field(..., min_length=1, max_length=100, description="Roll number or registration ID")
     device_name: str = Field(..., min_length=1, max_length=100, description="Machine/terminal name")
     exam_id: Optional[str] = Field(None, description="Target exam canonical ID")
-    exam_code: Optional[str] = Field(None, description="Target exam human-friendly code (e.g. EG-4829)")
+    exam_code: Optional[str] = Field(None, description="Target exam 5-letter code (e.g. VTMQX)")
 
     @model_validator(mode="after")
     def validate_exam_reference(self):

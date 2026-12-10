@@ -37,8 +37,11 @@ export const StudentProvider = ({ children }) => {
         student_identifier: studentIdentifier.trim(),
         device_name: deviceName ? deviceName.trim() : 'Student Web Client',
       };
-      if (examCode && examCode.trim()) {
-        payload.exam_code = examCode.trim().toUpperCase();
+      const normalizedCode = examCode
+        ? examCode.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 5)
+        : '';
+      if (normalizedCode) {
+        payload.exam_code = normalizedCode;
       }
       if (examId && examId.trim()) {
         payload.exam_id = examId.trim();
@@ -53,7 +56,7 @@ export const StudentProvider = ({ children }) => {
         studentIdentifier: response.student_identifier,
         deviceName: response.device_name,
         examId: response.exam_id,
-        examCode: response.exam_code || (examCode ? examCode.trim().toUpperCase() : null),
+        examCode: response.exam_code || (normalizedCode || null),
         connectionStatus: response.connection_status || 'online',
         joinedAt: response.registered_at || new Date().toISOString(),
       };

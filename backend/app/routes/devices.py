@@ -10,6 +10,7 @@ from app.database.connection import db_manager
 from app.models.device import Device
 from app.routes.exams import (
     _ensure_exam_open_for_students,
+    normalize_exam_code,
     sync_scheduled_exam_status,
 )
 from app.schemas.device import (
@@ -52,8 +53,8 @@ async def register_device(payload: DeviceConnectRequest):
     # 1. Resolve target exam by exam_code or exam_id
     exam_doc = None
     if payload.exam_code:
-        clean_code = payload.exam_code.strip().upper()
-        exam_doc = await db["exams"].find_one({"exam_code": clean_code})
+        clean_code = normalize_exam_code(payload.exam_code)
+        exam_doc = await db["exams"].find_one({"exam_code": clean_code}) if clean_code else None
         if not exam_doc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
