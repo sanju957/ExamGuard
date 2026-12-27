@@ -37,6 +37,7 @@ export const StudentExamDashboard = () => {
 
   const [examPaper, setExamPaper] = useState(null);
   const [mcqAnswers, setMcqAnswers] = useState({});
+  const [currentQIdx, setCurrentQIdx] = useState(0);
   const [examAnswers, setExamAnswers] = useState({ q1: '', q2: '', q3: '' });
   const [savedStatus, setSavedStatus] = useState('');
 
@@ -499,29 +500,27 @@ export const StudentExamDashboard = () => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.45rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            {/* Native Screen Share Button (Desktop / Laptop only) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem', width: '100%' }}>
+          <div className={canShareScreen ? 'student-controls-grid-desktop' : 'student-controls-grid-mobile'}>
             {canShareScreen && (
               <button
                 type="button"
-                className={`btn btn-sm ${isSharingScreen ? 'btn-danger' : 'btn-secondary'}`}
+                className={`btn touch-btn ${isSharingScreen ? 'btn-danger' : 'btn-secondary'}`}
                 onClick={handleToggleScreenShare}
                 title={isSharingScreen ? 'Stop screen sharing' : 'Share your screen for proctoring verification'}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+                style={{ width: '100%' }}
               >
                 {isSharingScreen ? <VideoOff size={15} /> : <Video size={15} />}
                 <span>{isSharingScreen ? 'Stop Screen' : 'Share Screen'}</span>
               </button>
             )}
 
-            {/* Native Webcam Share Button */}
             <button
               type="button"
-              className={`btn btn-sm ${isSharingCamera ? 'btn-danger' : 'btn-secondary'}`}
+              className={`btn touch-btn ${isSharingCamera ? 'btn-danger' : 'btn-secondary'}`}
               onClick={handleToggleCamera}
               title={isSharingCamera ? 'Stop camera proctoring' : 'Enable your camera for candidate monitoring'}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+              style={{ width: '100%' }}
             >
               {isSharingCamera ? <CameraOff size={15} /> : <Camera size={15} />}
               <span>{isSharingCamera ? 'Stop Camera' : 'Share Camera'}</span>
@@ -529,24 +528,24 @@ export const StudentExamDashboard = () => {
 
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary touch-btn"
               onClick={toggleFullscreen}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+              style={{ width: '100%' }}
             >
               {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              <span>{isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}</span>
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-danger btn-sm"
-              onClick={handleFinishExam}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-            >
-              <LogOut size={15} />
-              <span>Finish & Submit</span>
+              <span>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            className="btn btn-danger touch-btn"
+            onClick={handleFinishExam}
+            style={{ width: '100%', minHeight: '46px', fontWeight: 600 }}
+          >
+            <LogOut size={15} />
+            <span>Finish &amp; Submit</span>
+          </button>
 
           {!canShareScreen && (
             <div
@@ -556,8 +555,9 @@ export const StudentExamDashboard = () => {
                 color: '#0369A1',
                 background: '#F0F9FF',
                 border: '1px solid #BAE6FD',
-                borderRadius: '9999px',
-                padding: '0.2rem 0.65rem',
+                borderRadius: '8px',
+                padding: '0.35rem 0.65rem',
+                textAlign: 'center',
               }}
             >
               Mobile browser: Front camera &amp; tab-switch proctoring active.
@@ -791,34 +791,81 @@ export const StudentExamDashboard = () => {
         </div>
 
         <form onSubmit={handleSaveAnswers} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          {examPaper?.questions && examPaper.questions.length > 0 ? (
-            examPaper.questions.map((q, qIdx) => (
-              <div
-                key={q.index ?? qIdx}
-                style={{ padding: '1.25rem', borderRadius: '8px', background: 'var(--bg-surface-alt)', border: '1px solid var(--border-color)' }}
-              >
-                <p style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-main)', marginBottom: '0.85rem', whiteSpace: 'pre-line' }}>
-                  {qIdx + 1}. {q.question}
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.875rem' }}>
-                  {(q.options || []).map((opt, optIdx) => (
-                    <label key={optIdx} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', cursor: 'pointer' }}>
-                      <input
-                        type="radio"
-                        name={`mcq_${qIdx}`}
-                        value={optIdx}
-                        checked={mcqAnswers[qIdx] === optIdx}
-                        onChange={() => setMcqAnswers((prev) => ({ ...prev, [qIdx]: optIdx }))}
-                      />
-                      <span>
-                        <strong>{OPTION_LETTERS[optIdx] || optIdx + 1}.</strong> {opt}
-                      </span>
-                    </label>
-                  ))}
+          {examPaper?.questions && examPaper.questions.length > 0 ? (() => {
+            const totalQ = examPaper.questions.length;
+            const safeIdx = Math.min(Math.max(0, currentQIdx), totalQ - 1);
+            const q = examPaper.questions[safeIdx];
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>
+                  <span>Question {safeIdx + 1} of {totalQ}</span>
+                  <span>{Object.keys(mcqAnswers).length} answered</span>
+                </div>
+
+                <div style={{ padding: '1rem', borderRadius: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                  <p style={{ fontWeight: 600, fontSize: '0.96rem', color: '#0F172A', marginBottom: '0.9rem', lineHeight: 1.5, whiteSpace: 'pre-line' }}>
+                    {safeIdx + 1}. {q.question}
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                    {(q.options || []).map((opt, optIdx) => {
+                      const isSelected = mcqAnswers[safeIdx] === optIdx;
+                      return (
+                        <button
+                          key={optIdx}
+                          type="button"
+                          onClick={() => setMcqAnswers((prev) => ({ ...prev, [safeIdx]: optIdx }))}
+                          className={`student-option-card${isSelected ? ' selected' : ''}`}
+                        >
+                          <span
+                            style={{
+                              width: '26px',
+                              height: '26px',
+                              borderRadius: '9999px',
+                              border: isSelected ? '2px solid #0284C7' : '1px solid #CBD5E1',
+                              background: isSelected ? '#0284C7' : '#FFFFFF',
+                              color: isSelected ? '#FFFFFF' : '#475569',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {OPTION_LETTERS[optIdx] || optIdx + 1}
+                          </span>
+                          <span style={{ fontSize: '0.9rem', color: '#0F172A', lineHeight: 1.4 }}>
+                            {opt}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="student-nav-grid">
+                  <button
+                    type="button"
+                    className="btn btn-secondary touch-btn"
+                    disabled={safeIdx === 0}
+                    onClick={() => setCurrentQIdx((prev) => Math.max(0, prev - 1))}
+                    style={{ width: '100%' }}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary touch-btn"
+                    disabled={safeIdx >= totalQ - 1}
+                    onClick={() => setCurrentQIdx((prev) => Math.min(totalQ - 1, prev + 1))}
+                    style={{ width: '100%', background: '#0284C7', borderColor: '#0284C7' }}
+                  >
+                    Next
+                  </button>
                 </div>
               </div>
-            ))
-          ) : (
+            );
+          })() : (
             <>
               {/* Question 1 */}
               <div style={{ padding: '1.25rem', borderRadius: '8px', background: 'var(--bg-surface-alt)', border: '1px solid var(--border-color)' }}>

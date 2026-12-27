@@ -27,7 +27,7 @@ from app.schemas.teacher import TeacherResponse
 from app.services.alert_service import alert_service
 from app.services.event_service import event_service
 from app.services.question_generator import VALID_DIFFICULTIES, generate_questions
-from app.pyq_bank import TRACK_SUBJECTS, sample_pyq_questions
+from app.pyq_bank import get_syllabus, sample_pyq_questions
 from app.websocket.manager import ws_manager
 import os
 import json
@@ -291,18 +291,99 @@ async def create_exam(
     return _build_exam_response(exam)
 
 
-async def _generate_pyq_questions(track: str, subject: str, count: int) -> dict:
-    """Fetch GATE/Govt PYQs via Gemini when configured, with instant fallback to pyq_bank.py."""
+@router.get(
+    "/syllabus",
+    status_code=status.HTTP_200_OK,
+    summary="Get full track -> subject -> topic/unit syllabus tree",
+)
+@api_router.get(
+    "/syllabus",
+    status_code=status.HTTP_200_OK,
+    summary="Get full track -> subject -> topic/unit syllabus tree",
+)
+async def get_exam_syllabus():
+    """Return available tracks, subjects, and topics/units for exam creation."""
+    syllabus = get_syllabus()
+    return {
+        "tracks": list(syllabus.keys()) + ["custom"],
+        "syllabus": syllabus,
+        **syllabus,
+    }
+
+
+async def _fetch_gemini_batch(api_key: str, track_label: str, safe_subject: str, safe_topic: str, batch_count: int) -> list:
+    """Request a single batch (<=25) of strict-JSON PYQs from Gemini."""
+    topic_clause = f", specifically focusing on '{safe_topic}'" if safe_topic else ""
+    prompt = (
+        f"Return strictly a JSON array of exactly {batch_count} authentic multiple-choice questions "
+        f"for subject '{safe_subject}'{topic_clause}, styled after {track_label} papers. "
+        "Each item must be a JSON object with keys: "
+        '"question" (string), "options" (array of 4 strings), "correct_index" (integer 0-3), '
+        '"tag" (string, e.g. "[GATE CS 2023]" or "[SSC CGL PYQ]"), "explanation" (concise string). '
+        "Do not include markdown code fences or extra text."
+    )
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.0-flash:generateContent?key={api_key}"
+    )
+    async with httpx.AsyncClient(timeout=4.0) as client:
+        resp = await client.post(
+            url,
+            json={
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0.35},
+            },
+        )
+    if resp.status_code != 200:
+        return []
+    data = resp.json()
+    text = (
+        data.get("candidates", [{}])[0]
+        .get("content", {})
+        .get("parts", [{}])[0]
+        .get("text", "")
+        .strip()
+    )
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
+    parsed = json.loads(text)
+    if not isinstance(parsed, list):
+        return []
+    cleaned = []
+    for item in parsed[:batch_count]:
+        opts = item.get("options") if isinstance(item, dict) else None
+        if (
+            isinstance(item, dict)
+            and isinstance(item.get("question"), str)
+            and isinstance(opts, list)
+            and len(opts) == 4
+        ):
+            c_idx = int(item.get("correct_index", 0))
+            cleaned.append({
+                "question": item["question"].strip(),
+                "options": [str(o).strip() for o in opts],
+                "correct_index": c_idx if 0 <= c_idx < 4 else 0,
+                "tag": str(item.get("tag") or "[PYQ]"),
+                "explanation": str(item.get("explanation") or "").strip(),
+            })
+    return cleaned
+
+
+async def _generate_pyq_questions(track: str, subject: str, count: int, topic: Optional[str] = None) -> dict:
+    """Fetch GATE/Govt PYQs (batching >25) via Gemini when configured, with exact-count fallback to pyq_bank.py."""
+    syllabus = get_syllabus()
     safe_track = (track or "engineering").strip().lower()
     if safe_track not in {"engineering", "govt", "custom"}:
         safe_track = "engineering"
-    safe_subject = (subject or "").strip() or (
-        TRACK_SUBJECTS[safe_track][0] if safe_track in TRACK_SUBJECTS else "General"
-    )
+    default_subjects = list(syllabus.get(safe_track, {}).keys())
+    safe_subject = (subject or "").strip() or (default_subjects[0] if default_subjects else "General")
+    safe_topic = (topic or "").strip()
+    if safe_topic.lower().startswith("all topics"):
+        safe_topic = ""
     safe_count = max(1, min(50, int(count or 10)))
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if api_key and safe_track in {"engineering", "govt", "custom"}:
+    gemini_items: list = []
+    if api_key:
         track_label = (
             "GATE CS/IT/EC/EE previous year examination"
             if safe_track == "engineering"
@@ -310,74 +391,50 @@ async def _generate_pyq_questions(track: str, subject: str, count: int) -> dict:
             if safe_track == "govt"
             else "standard university/competitive"
         )
-        prompt = (
-            f"Return strictly a JSON array of exactly {safe_count} authentic multiple-choice questions "
-            f"for subject '{safe_subject}' styled after {track_label} papers. "
-            "Each item must be a JSON object with keys: "
-            '"question" (string), "options" (array of 4 strings), "correct_index" (integer 0-3), '
-            '"tag" (string, e.g. "[GATE CS 2023]" or "[SSC CGL PYQ]"), "explanation" (concise string). '
-            "Do not include markdown code fences or extra text."
-        )
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"gemini-2.0-flash:generateContent?key={api_key}"
-        )
         try:
-            async with httpx.AsyncClient(timeout=4.0) as client:
-                resp = await client.post(
-                    url,
-                    json={
-                        "contents": [{"parts": [{"text": prompt}]}],
-                        "generationConfig": {"temperature": 0.3},
-                    },
-                )
-            if resp.status_code == 200:
-                data = resp.json()
-                text = (
-                    data.get("candidates", [{}])[0]
-                    .get("content", {})
-                    .get("parts", [{}])[0]
-                    .get("text", "")
-                    .strip()
-                )
-                text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
-                parsed = json.loads(text)
-                if isinstance(parsed, list) and len(parsed) > 0:
-                    cleaned = []
-                    for item in parsed[:safe_count]:
-                        opts = item.get("options") if isinstance(item, dict) else None
-                        if (
-                            isinstance(item, dict)
-                            and isinstance(item.get("question"), str)
-                            and isinstance(opts, list)
-                            and len(opts) == 4
-                        ):
-                            c_idx = int(item.get("correct_index", 0))
-                            cleaned.append({
-                                "question": item["question"].strip(),
-                                "options": [str(o).strip() for o in opts],
-                                "correct_index": c_idx if 0 <= c_idx < 4 else 0,
-                                "tag": str(item.get("tag") or ("[GATE PYQ]" if safe_track == "engineering" else "[Govt PYQ]")),
-                                "explanation": str(item.get("explanation") or "").strip(),
-                            })
-                    if cleaned:
-                        return {
-                            "track": safe_track,
-                            "subject": safe_subject,
-                            "count": len(cleaned),
-                            "source": "gemini",
-                            "questions": cleaned,
-                        }
+            if safe_count > 25:
+                first_half = await _fetch_gemini_batch(api_key, track_label, safe_subject, safe_topic, 25)
+                second_half = await _fetch_gemini_batch(api_key, track_label, safe_subject, safe_topic, safe_count - 25)
+                gemini_items = first_half + second_half
+            else:
+                gemini_items = await _fetch_gemini_batch(api_key, track_label, safe_subject, safe_topic, safe_count)
         except Exception as exc:
             logger.debug("Gemini PYQ generation skipped/fallback: %s", exc)
 
-    questions = sample_pyq_questions(safe_track, safe_subject, safe_count)
+    seen = set()
+    final_questions: list = []
+    for item in gemini_items:
+        q_text = item["question"].strip()
+        if q_text not in seen:
+            seen.add(q_text)
+            final_questions.append(item)
+        if len(final_questions) >= safe_count:
+            break
+
+    source = "gemini" if len(final_questions) >= safe_count else ("gemini+pyq_bank" if final_questions else "pyq_bank")
+
+    if len(final_questions) < safe_count:
+        fallback_items = sample_pyq_questions(
+            safe_track,
+            safe_subject,
+            count=safe_count,
+            topic=safe_topic or None,
+        )
+        for item in fallback_items:
+            if len(final_questions) >= safe_count:
+                break
+            q_text = item["question"].strip()
+            if q_text not in seen:
+                seen.add(q_text)
+                final_questions.append(item)
+
     return {
         "track": safe_track,
         "subject": safe_subject,
-        "count": len(questions),
-        "source": "pyq_bank",
-        "questions": questions,
+        "topic": topic or "",
+        "count": len(final_questions),
+        "source": source,
+        "questions": final_questions[:safe_count],
     }
 
 
@@ -395,13 +452,14 @@ async def generate_exam_questions(
     payload: GenerateQuestionsRequest,
     current_teacher: TeacherResponse = Depends(get_current_teacher),
 ):
-    """Fetch authentic GATE/Govt PYQs (with optional Gemini generation) or legacy topic MCQs."""
+    """Fetch authentic GATE/Govt PYQs (1..50, with optional Gemini batching) or legacy topic MCQs."""
     if payload.track:
         target_count = payload.count or payload.num_questions or 10
         return await _generate_pyq_questions(
             track=payload.track,
             subject=payload.subject,
             count=target_count,
+            topic=payload.topic,
         )
 
     subject_text = (payload.subject or "").strip()

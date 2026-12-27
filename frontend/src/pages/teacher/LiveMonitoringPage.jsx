@@ -595,51 +595,57 @@ export const LiveMonitoringPage = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Digital Classroom Control Bar */}
+      {/* Exam Info Card — Clean Mobile-First Supervision Header */}
       <div
         className="card"
         style={{
-          padding: '1rem 1.5rem',
+          padding: '1rem',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '1rem',
-          background: '#ffffff',
+          flexDirection: 'column',
+          gap: '0.85rem',
+          background: '#FFFFFF',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <div>
-            <label htmlFor="exam_select" style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '0.2rem' }}>
-              Active Examination Classroom
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <label htmlFor="exam_select" style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Active Examination
             </label>
-            <select
-              id="exam_select"
-              value={selectedExamId}
-              onChange={(e) => setSearchParams({ exam_id: e.target.value })}
-              className="form-control"
-              style={{ minWidth: '260px', fontWeight: 600, fontSize: '0.9rem' }}
-            >
-              {exams.length === 0 && <option value="">No examinations available</option>}
-              {exams.map((exam) => {
-                const id = exam.id || exam._id;
-                return (
-                  <option key={id} value={id}>
-                    {exam.title} ({exam.status?.toUpperCase()})
-                  </option>
-                );
-              })}
-            </select>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 600, color: connectionStatus === 'connected' ? '#166534' : '#991B1B' }}>
+              <span className={`status-dot ${connectionStatus === 'connected' ? 'online' : 'offline'}`} />
+              <span>{connectionStatus === 'connected' ? 'Live' : connectionStatus === 'connecting' ? 'Connecting' : 'Offline'}</span>
+              <span style={{ color: '#64748B', marginLeft: '0.25rem' }}>
+                &bull; {students.filter((s) => s.connection_status === 'online').length}/{students.length} Online
+              </span>
+            </div>
           </div>
 
+          <select
+            id="exam_select"
+            value={selectedExamId}
+            onChange={(e) => setSearchParams({ exam_id: e.target.value })}
+            className="form-control touch-select"
+            style={{ fontWeight: 600, fontSize: '0.92rem' }}
+          >
+            {exams.length === 0 && <option value="">No examinations available</option>}
+            {exams.map((exam) => {
+              const id = exam.id || exam._id;
+              return (
+                <option key={id} value={id}>
+                  {exam.title} ({exam.status?.toUpperCase()})
+                </option>
+              );
+            })}
+          </select>
+
           {selectedExam && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginTop: '1.15rem', flexWrap: 'wrap' }}>
+            <div style={{ fontSize: '0.8rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
               {(selectedExam.track === 'engineering' || selectedExam.track === 'govt') && (
                 <span
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: '0.68rem',
                     fontWeight: 700,
-                    padding: '0.2rem 0.55rem',
+                    padding: '0.12rem 0.5rem',
                     borderRadius: '9999px',
                     background: selectedExam.track === 'engineering' ? '#E0F2FE' : '#FEF3C7',
                     border: `1px solid ${selectedExam.track === 'engineering' ? '#BAE6FD' : '#FDE68A'}`,
@@ -649,98 +655,124 @@ export const LiveMonitoringPage = () => {
                   {selectedExam.track === 'engineering' ? 'GATE' : 'Govt PYQ'}
                 </span>
               )}
-
-              {selectedExam.exam_code && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: '#E0F2FE', padding: '0.25rem 0.65rem', borderRadius: '8px', border: '1px solid #BAE6FD' }}>
-                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 800, fontSize: '0.95rem', letterSpacing: '0.12em', color: '#0369A1' }}>
-                    {selectedExam.exam_code}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyCode(selectedExam.exam_code)}
-                    title="Copy Exam Code"
-                    className="btn btn-secondary btn-icon"
-                    style={{ width: '24px', height: '24px', padding: 0, background: '#FFFFFF' }}
-                  >
-                    {copiedCode ? <Check size={12} color="var(--success)" /> : <Copy size={12} />}
-                  </button>
-                  {copiedCode && <span style={{ fontSize: '0.72rem', color: 'var(--success)', fontWeight: 600 }}>Copied!</span>}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => handleCopyJoinLink(selectedExam.exam_code)}
-                title="Copy Direct Join Link for Students"
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
-              >
-                {copiedLink ? <Check size={13} color="var(--success)" /> : <Link2 size={13} />}
-                <span>{copiedLink ? 'Copied!' : 'Copy Link'}</span>
-              </button>
-
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={statusUpdating}
-                onClick={handleToggleExamStatus}
-                style={{
-                  background: selectedExam.status === 'active' ? '#FEE2E2' : '#DCFCE7',
-                  color: selectedExam.status === 'active' ? '#991B1B' : '#166534',
-                  border: `1px solid ${selectedExam.status === 'active' ? '#FECACA' : '#BBF7D0'}`,
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {selectedExam.status === 'active' ? <Square size={12} /> : <Play size={12} />}
-                <span>{selectedExam.status === 'active' ? 'End Exam' : 'Reopen Exam'}</span>
-              </button>
+              <span>
+                {selectedExam.subject || 'General'}
+                {selectedExam.topic ? ` • ${selectedExam.topic}` : ''}
+              </span>
             </div>
           )}
         </div>
 
-        {/* Live Streaming & Roster Counters */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        {/* Full-Width 5-Letter Code Highlight Strip */}
+        {selectedExam?.exam_code && (
           <div
             style={{
+              width: '100%',
               display: 'flex',
               alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.35rem 0.85rem',
-              borderRadius: 'var(--radius-full)',
-              background: connectionStatus === 'connected' ? 'var(--success-light)' : 'var(--danger-light)',
-              border: `1px solid ${connectionStatus === 'connected' ? '#c8e6c9' : '#ffcdd2'}`,
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              color: connectionStatus === 'connected' ? 'var(--success-text)' : 'var(--danger-text)',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              padding: '0.65rem 1rem',
+              borderRadius: '10px',
+              background: '#F0F9FF',
+              border: '1px solid #BAE6FD',
             }}
           >
-            <span className={`status-dot ${connectionStatus === 'connected' ? 'online' : 'offline'}`} />
-            <span>
-              {connectionStatus === 'connected'
-                ? 'Classroom Live Feed'
-                : connectionStatus === 'connecting'
-                ? 'Connecting Hub...'
-                : 'Offline'}
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0369A1' }}>
+              Join Code
             </span>
+            <span
+              style={{
+                fontFamily: "'JetBrains Mono', monospace",
+                fontWeight: 800,
+                fontSize: '1.25rem',
+                letterSpacing: '0.2em',
+                color: '#0284C7',
+              }}
+            >
+              {selectedExam.exam_code}
+            </span>
+            <button
+              type="button"
+              onClick={() => handleCopyJoinLink(selectedExam.exam_code)}
+              style={{
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                color: '#0369A1',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {copiedLink ? <Check size={13} color="#16A34A" /> : <Link2 size={13} />}
+              <span>{copiedLink ? 'Link Copied' : 'Copy Link'}</span>
+            </button>
           </div>
+        )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <span className="badge badge-neutral">
-              Total Examinees: {students.length}
-            </span>
-            <span className="badge badge-success">
-              Online: {students.filter((s) => s.connection_status === 'online').length}
-            </span>
+        {/* Symmetrical 2-Column Action Row: Copy Code | End Exam */}
+        {selectedExam && (
+          <div className="supervision-action-grid">
+            <button
+              type="button"
+              onClick={() => handleCopyCode(selectedExam.exam_code)}
+              className="btn btn-secondary touch-btn"
+              style={{ width: '100%' }}
+            >
+              {copiedCode ? <Check size={15} color="#16A34A" /> : <Copy size={15} />}
+              <span>{copiedCode ? 'Copied!' : 'Copy Code'}</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn touch-btn"
+              disabled={statusUpdating}
+              onClick={handleToggleExamStatus}
+              style={{
+                width: '100%',
+                background: selectedExam.status === 'active' ? '#FEE2E2' : '#DCFCE7',
+                color: selectedExam.status === 'active' ? '#991B1B' : '#166534',
+                border: `1px solid ${selectedExam.status === 'active' ? '#FECACA' : '#BBF7D0'}`,
+                fontWeight: 600,
+              }}
+            >
+              {selectedExam.status === 'active' ? <Square size={14} /> : <Play size={14} />}
+              <span>{selectedExam.status === 'active' ? 'End Exam' : 'Reopen Exam'}</span>
+            </button>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* PROMINENT LIVE SCREEN & CAMERA PREVIEW CARD (Visible whenever a student is selected or sharing) */}
+      {/* Equal-Width Segmented Control Tabs */}
+      <div className="segmented-tabs" role="tablist">
+        {[
+          { id: 'live', label: `Live (${students.length})`, icon: Users },
+          { id: 'alerts', label: `Alerts (${alerts.length})`, icon: AlertTriangle },
+          { id: 'results', label: 'Results & CSV', icon: BarChart2 },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className="segmented-tab-btn"
+              style={{
+                background: isActive ? '#FFFFFF' : 'transparent',
+                color: isActive ? '#0369A1' : '#475569',
+                boxShadow: isActive ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+              }}
+            >
+              <Icon size={14} style={{ flexShrink: 0 }} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
       {(focusedScreen || focusedCamera) && (
         <div
           ref={videoContainerRef}
@@ -889,41 +921,7 @@ export const LiveMonitoringPage = () => {
         </div>
       )}
 
-      {/* Clean Supervision Tabs */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', borderBottom: '1px solid #E2E8F0', paddingBottom: '0.65rem' }}>
-        {[
-          { id: 'live', label: `Live Students & Feeds (${students.length})`, icon: Users },
-          { id: 'alerts', label: `Integrity Alerts (${alerts.length})`, icon: AlertTriangle },
-          { id: 'results', label: 'Results & Export CSV', icon: BarChart2 },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.48rem 0.9rem',
-                borderRadius: '8px',
-                border: isActive ? '1px solid #0284C7' : '1px solid #E2E8F0',
-                background: isActive ? '#E0F2FE' : '#FFFFFF',
-                color: isActive ? '#0369A1' : '#475569',
-                fontSize: '0.84rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Icon size={15} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Clean Supervision Tabs (Legacy replaced above) */}
 
       {/* Results & Export CSV Tab */}
       {activeTab === 'results' && (

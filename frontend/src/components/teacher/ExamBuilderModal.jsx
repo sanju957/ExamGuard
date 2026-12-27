@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Plus, Trash2, AlertCircle, CheckCircle2, Calendar, Zap } from 'lucide-react';
+import { Sparkles, Plus, Trash2, AlertCircle, CheckCircle2, Calendar, Zap, Pencil } from 'lucide-react';
 import Modal from '../common/Modal';
 import examService from '../../services/examService';
 
@@ -9,39 +9,131 @@ const TRACKS = [
   { id: 'custom', label: 'Custom' },
 ];
 
-const SUBJECTS_BY_TRACK = {
-  engineering: [
-    'Data Structures & Algorithms',
-    'Operating Systems',
-    'DBMS',
-    'Computer Networks',
-    'Digital Logic',
-    'Engineering Mathematics',
-  ],
-  govt: [
-    'Polity & Constitution',
-    'History & Geography',
-    'Quantitative Aptitude',
-    'Logical Reasoning',
-    'General Science',
-  ],
+const FALLBACK_SYLLABUS = {
+  engineering: {
+    'Data Structures & Algorithms': [
+      'All Topics (Full Subject)',
+      'Unit 1: Arrays, Strings & Time/Space Complexity',
+      'Unit 2: Linked Lists, Stacks & Queues',
+      'Unit 3: Trees, BST, AVL & Heaps',
+      'Unit 4: Graphs, BFS/DFS, Shortest Paths & MST',
+      'Unit 5: Searching, Sorting & Hashing',
+      'Unit 6: Recursion, Greedy & Dynamic Programming',
+    ],
+    'Operating Systems': [
+      'All Topics (Full Subject)',
+      'Unit 1: Processes, Threads & CPU Scheduling',
+      'Unit 2: Process Synchronization, Mutex & Semaphores',
+      'Unit 3: Deadlocks & Banker\'s Algorithm',
+      'Unit 4: Memory Management, Paging & Segmentation',
+      'Unit 5: Virtual Memory & Page Replacement',
+      'Unit 6: File Systems & Disk Scheduling',
+    ],
+    'Database Management Systems (DBMS)': [
+      'All Topics (Full Subject)',
+      'Unit 1: ER Model & Relational Algebra',
+      'Unit 2: SQL Queries, Joins & Subqueries',
+      'Unit 3: Functional Dependencies & Normalization (1NF–BCNF)',
+      'Unit 4: Transactions, ACID & Concurrency Control',
+      'Unit 5: File Organization, Indexing & B/B+ Trees',
+    ],
+    'Computer Networks': [
+      'All Topics (Full Subject)',
+      'Unit 1: OSI/TCP-IP Models & Data Link Framing/Error Control',
+      'Unit 2: IPv4/IPv6 Addressing, CIDR & Subnetting',
+      'Unit 3: Routing Algorithms (RIP, OSPF, BGP) & Network Layer',
+      'Unit 4: TCP, UDP, Flow & Congestion Control',
+      'Unit 5: Application Layer (DNS, HTTP, SMTP) & Network Security',
+    ],
+    'Digital Logic & Computer Organization': [
+      'All Topics (Full Subject)',
+      'Unit 1: Number Systems, Boolean Algebra & K-Maps',
+      'Unit 2: Combinational Circuits (MUX, Decoders, Adders)',
+      'Unit 3: Sequential Circuits (Flip-Flops, Registers, Counters)',
+      'Unit 4: CPU Architecture, Addressing Modes & Pipelining',
+      'Unit 5: Cache Mapping, Memory Hierarchy & I/O',
+    ],
+    'Theory of Computation & Compiler Design': [
+      'All Topics (Full Subject)',
+      'Unit 1: Finite Automata (DFA/NFA) & Regular Languages',
+      'Unit 2: Context-Free Grammars & Pushdown Automata',
+      'Unit 3: Turing Machines & Undecidability',
+      'Unit 4: Lexical Analysis & Top-Down/Bottom-Up Parsing',
+      'Unit 5: Syntax-Directed Translation & Code Optimization',
+    ],
+    'Discrete & Engineering Mathematics': [
+      'All Topics (Full Subject)',
+      'Unit 1: Propositional & Predicate Logic',
+      'Unit 2: Sets, Relations, Functions & Lattices',
+      'Unit 3: Graph Theory & Combinatorics',
+      'Unit 4: Linear Algebra, Eigenvalues & Matrices',
+      'Unit 5: Calculus, Differential Equations & Probability',
+    ],
+    'Object-Oriented Programming & Software Engg': [
+      'All Topics (Full Subject)',
+      'Unit 1: OOP Principles (Encapsulation, Inheritance, Polymorphism)',
+      'Unit 2: C/C++ Pointers, Memory Allocation & Structures',
+      'Unit 3: SDLC Models, Agile & Requirements Engineering',
+      'Unit 4: Software Testing, UML Diagrams & Quality Metrics',
+    ],
+  },
+  govt: {
+    'Polity & Constitution': [
+      'All Topics',
+      'Fundamental Rights & DPSP',
+      'Parliament & President',
+      'Judiciary & Constitutional Bodies',
+      'Amendments & Articles',
+    ],
+    'History & Geography': [
+      'All Topics',
+      'Ancient & Medieval India',
+      'Modern Freedom Struggle',
+      'Indian Physical Geography',
+      'Rivers, Climate & Resources',
+    ],
+    'Quantitative Aptitude': [
+      'All Topics',
+      'Percentage, Profit & Loss',
+      'Time, Speed, Distance & Work',
+      'Ratio, Average & Number System',
+      'Algebra, Geometry & Data Interpretation',
+    ],
+    'Logical Reasoning': [
+      'All Topics',
+      'Coding-Decoding & Series',
+      'Blood Relations & Direction',
+      'Syllogism & Seating Arrangement',
+      'Puzzles & Analytical Reasoning',
+    ],
+    'General Science': [
+      'All Topics',
+      'Physics in Everyday Life',
+      'Chemistry & Elements',
+      'Human Biology & Diseases',
+      'Environment & Space Tech',
+    ],
+  },
 };
 
-const QUESTION_COUNTS = [5, 10, 15];
-const DURATIONS = [15, 30, 60];
+const QUICK_COUNTS = [10, 20, 30, 50];
+const DURATIONS = [15, 30, 60, 90];
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
-const buildDefaultTitle = (track, subject) => {
-  const cleanSubject = (subject || '').trim();
-  if (track === 'engineering') return `GATE Practice: ${cleanSubject || 'Engineering'}`;
-  if (track === 'govt') return `Govt PYQ: ${cleanSubject || 'General Studies'}`;
-  return cleanSubject ? `Exam: ${cleanSubject}` : '';
+const buildAutoTitle = (subject, topic) => {
+  const s = (subject || '').trim();
+  const t = (topic || '').trim();
+  if (!s) return '';
+  if (!t || t.toLowerCase().startsWith('all topics')) return s;
+  return `${s} — ${t}`;
 };
 
 export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
+  const [syllabus, setSyllabus] = useState(FALLBACK_SYLLABUS);
   const [track, setTrack] = useState('engineering');
-  const [subject, setSubject] = useState(SUBJECTS_BY_TRACK.engineering[0]);
-  const [title, setTitle] = useState(buildDefaultTitle('engineering', SUBJECTS_BY_TRACK.engineering[0]));
+  const [subject, setSubject] = useState(Object.keys(FALLBACK_SYLLABUS.engineering)[0]);
+  const [topic, setTopic] = useState(FALLBACK_SYLLABUS.engineering[Object.keys(FALLBACK_SYLLABUS.engineering)[0]][0]);
+  const [title, setTitle] = useState(buildAutoTitle(Object.keys(FALLBACK_SYLLABUS.engineering)[0], 'All Topics (Full Subject)'));
   const [titleManuallyEdited, setTitleManuallyEdited] = useState(false);
   const [questionCount, setQuestionCount] = useState(10);
   const [duration, setDuration] = useState(30);
@@ -49,55 +141,112 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
   const [scheduledStart, setScheduledStart] = useState('');
 
   const [questions, setQuestions] = useState([]);
+  const [editingIdx, setEditingIdx] = useState(null);
   const [sourceLabel, setSourceLabel] = useState('');
   const [isLoadingQuestions, setIsLoadingQuestions] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
 
+  // Sync syllabus from backend whenever modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    examService
+      .getSyllabus()
+      .then((res) => {
+        if (!active) return;
+        const remote = res?.syllabus || (res?.engineering ? { engineering: res.engineering, govt: res.govt } : null);
+        if (remote && remote.engineering) {
+          setSyllabus(remote);
+        }
+      })
+      .catch(() => {
+        // Keep local fallback seamlessly
+      });
+    return () => { active = false; };
+  }, [isOpen]);
+
   useEffect(() => {
     if (isOpen) {
-      const defaultTrack = 'engineering';
-      const defaultSubj = SUBJECTS_BY_TRACK.engineering[0];
-      setTrack(defaultTrack);
+      const engSubjects = Object.keys(syllabus.engineering || FALLBACK_SYLLABUS.engineering);
+      const defaultSubj = engSubjects[0];
+      const defaultTopics = (syllabus.engineering?.[defaultSubj] || FALLBACK_SYLLABUS.engineering[defaultSubj]);
+      const defaultTop = defaultTopics?.[0] || 'All Topics (Full Subject)';
+      setTrack('engineering');
       setSubject(defaultSubj);
-      setTitle(buildDefaultTitle(defaultTrack, defaultSubj));
+      setTopic(defaultTop);
+      setTitle(buildAutoTitle(defaultSubj, defaultTop));
       setTitleManuallyEdited(false);
       setQuestionCount(10);
       setDuration(30);
       setStartMode('now');
       setScheduledStart('');
       setQuestions([]);
+      setEditingIdx(null);
       setSourceLabel('');
       setModalError('');
     }
   }, [isOpen]);
 
+  const subjectOptions = track === 'custom' ? [] : Object.keys(syllabus[track] || FALLBACK_SYLLABUS[track] || {});
+  const topicOptions = track === 'custom' ? [] : (syllabus[track]?.[subject] || []);
+
   const handleTrackChange = (nextTrack) => {
     setTrack(nextTrack);
-    const nextSubject =
-      nextTrack === 'custom'
-        ? ''
-        : (SUBJECTS_BY_TRACK[nextTrack]?.[0] || '');
-    setSubject(nextSubject);
-    if (!titleManuallyEdited) {
-      setTitle(buildDefaultTitle(nextTrack, nextSubject));
+    if (nextTrack === 'custom') {
+      setSubject('');
+      setTopic('');
+      if (!titleManuallyEdited) setTitle('');
+    } else {
+      const nextSubjs = Object.keys(syllabus[nextTrack] || FALLBACK_SYLLABUS[nextTrack] || {});
+      const firstSubj = nextSubjs[0] || '';
+      const nextTopics = syllabus[nextTrack]?.[firstSubj] || [];
+      const firstTopic = nextTopics[0] || '';
+      setSubject(firstSubj);
+      setTopic(firstTopic);
+      if (!titleManuallyEdited) setTitle(buildAutoTitle(firstSubj, firstTopic));
     }
     setQuestions([]);
+    setEditingIdx(null);
     setSourceLabel('');
     setModalError('');
   };
 
-  const handleSubjectChange = (nextSubject) => {
-    setSubject(nextSubject);
+  const handleSubjectChange = (nextSubj) => {
+    setSubject(nextSubj);
+    if (track !== 'custom') {
+      const nextTopics = syllabus[track]?.[nextSubj] || [];
+      const firstTopic = nextTopics[0] || '';
+      setTopic(firstTopic);
+      if (!titleManuallyEdited) setTitle(buildAutoTitle(nextSubj, firstTopic));
+    } else if (!titleManuallyEdited) {
+      setTitle(buildAutoTitle(nextSubj, topic));
+    }
+  };
+
+  const handleTopicChange = (nextTopic) => {
+    setTopic(nextTopic);
     if (!titleManuallyEdited) {
-      setTitle(buildDefaultTitle(track, nextSubject));
+      setTitle(buildAutoTitle(subject, nextTopic));
+    }
+  };
+
+  const handleCountInput = (raw) => {
+    if (raw === '') {
+      setQuestionCount('');
+      return;
+    }
+    const parsed = parseInt(raw, 10);
+    if (!isNaN(parsed)) {
+      setQuestionCount(Math.max(1, Math.min(50, parsed)));
     }
   };
 
   const handleLoadQuestions = async () => {
     setModalError('');
+    const resolvedCount = Math.max(1, Math.min(50, parseInt(questionCount, 10) || 10));
     if (track === 'custom' && !subject.trim()) {
-      setModalError('Please enter a subject name or click "+ Add Question" directly.');
+      setModalError('Enter a subject name or click "+ Add Question" to build manually.');
       return;
     }
 
@@ -106,11 +255,23 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
       const res = await examService.generateQuestions({
         track,
         subject: subject.trim() || 'General',
-        count: questionCount,
+        topic: topic.trim() || undefined,
+        count: resolvedCount,
       });
       const loaded = Array.isArray(res?.questions) ? res.questions : [];
       setQuestions(loaded);
-      setSourceLabel(res?.source === 'gemini' ? 'Live Generated PYQs' : track === 'engineering' ? 'GATE PYQ Bank' : track === 'govt' ? 'Govt PYQ Bank' : 'Question Bank');
+      setEditingIdx(null);
+      setSourceLabel(
+        res?.source === 'gemini'
+          ? 'Live Generated PYQs'
+          : res?.source === 'gemini+pyq_bank'
+          ? 'Gemini + PYQ Bank'
+          : track === 'engineering'
+          ? 'GATE PYQ Bank'
+          : track === 'govt'
+          ? 'Govt PYQ Bank'
+          : 'Question Bank'
+      );
     } catch (err) {
       setModalError(err.problem?.detail || err.message || 'Could not load questions.');
     } finally {
@@ -134,6 +295,7 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
   };
 
   const handleAddQuestion = () => {
+    const newIndex = questions.length;
     setQuestions((prev) => [
       ...prev,
       {
@@ -144,10 +306,12 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
         explanation: '',
       },
     ]);
+    setEditingIdx(newIndex);
   };
 
   const handleRemoveQuestion = (idx) => {
     setQuestions((prev) => prev.filter((_, i) => i !== idx));
+    if (editingIdx === idx) setEditingIdx(null);
   };
 
   const handleSubmit = async (e) => {
@@ -163,10 +327,9 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
     let scheduledStartIso = null;
     if (startMode === 'later') {
       if (!scheduledStart) {
-        setModalError('Please pick a scheduled IST date & time or switch to Start Immediately.');
+        setModalError('Please pick a scheduled IST date & time or choose Start Now.');
         return;
       }
-      // Interpret datetime-local explicitly as IST (+05:30)
       const istIso = scheduledStart.length === 16 ? `${scheduledStart}:00+05:30` : `${scheduledStart}+05:30`;
       const parsed = new Date(istIso);
       if (isNaN(parsed.getTime())) {
@@ -176,6 +339,7 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
       scheduledStartIso = parsed.toISOString();
     }
 
+    const resolvedCount = Math.max(1, Math.min(50, parseInt(questionCount, 10) || 10));
     const sanitizedQuestions = questions
       .filter((q) => q.question && q.question.trim().length >= 2)
       .map((q) => ({
@@ -191,15 +355,13 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
       duration,
       track,
       subject: subject.trim() || 'General',
-      num_questions: sanitizedQuestions.length > 0 ? sanitizedQuestions.length : questionCount,
+      topic: topic.trim() || undefined,
+      num_questions: sanitizedQuestions.length > 0 ? sanitizedQuestions.length : resolvedCount,
       difficulty_level: track === 'engineering' ? 'gate' : 'semester',
       questions: sanitizedQuestions,
       scheduled_start: scheduledStartIso,
     };
-
-    if (scheduledStartIso) {
-      payload.start_time = scheduledStartIso;
-    }
+    if (scheduledStartIso) payload.start_time = scheduledStartIso;
 
     setIsSubmitting(true);
     try {
@@ -217,8 +379,9 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
     }
   };
 
-  const pillStyle = (active) => ({
-    padding: '0.45rem 0.9rem',
+  const pillBtnStyle = (active) => ({
+    minHeight: '44px',
+    padding: '0.45rem 0.65rem',
     borderRadius: '8px',
     border: active ? '1px solid #0284C7' : '1px solid #E2E8F0',
     background: active ? '#E0F2FE' : '#FFFFFF',
@@ -227,11 +390,15 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
     fontWeight: 600,
     cursor: 'pointer',
     whiteSpace: 'nowrap',
-    transition: 'all 0.15s ease',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.35rem',
+    width: '100%',
   });
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="New Examination" maxWidth="720px">
+    <Modal isOpen={isOpen} onClose={onClose} title="New Examination" maxWidth="740px">
       {modalError && (
         <div
           style={{
@@ -240,10 +407,10 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
             gap: '0.5rem',
             padding: '0.7rem 0.9rem',
             borderRadius: '8px',
-            background: 'var(--danger-light)',
+            background: '#FEE2E2',
             border: '1px solid #FECACA',
-            color: 'var(--danger-text)',
-            fontSize: '0.85rem',
+            color: '#991B1B',
+            fontSize: '0.84rem',
             marginBottom: '1rem',
           }}
         >
@@ -252,19 +419,19 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-        {/* 1. Exam Track (3 clean pills) */}
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {/* 1. Track Selector */}
         <div>
-          <label className="form-label" style={{ marginBottom: '0.45rem', display: 'block' }}>
+          <label className="form-label" style={{ marginBottom: '0.4rem', display: 'block' }}>
             Exam Track
           </label>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div className="eb-track-grid">
             {TRACKS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => handleTrackChange(t.id)}
-                style={pillStyle(track === t.id)}
+                style={pillBtnStyle(track === t.id)}
               >
                 {t.label}
               </button>
@@ -272,30 +439,60 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
           </div>
         </div>
 
-        {/* 2. Subject Selector */}
+        {/* 2. Subject & Topic/Unit Selectors */}
         <div className="form-group" style={{ marginBottom: 0 }}>
           <label className="form-label" htmlFor="builder_subject">
-            Subject
+            Step 1 — Subject
           </label>
           {track === 'custom' ? (
             <input
               id="builder_subject"
               type="text"
-              className="form-control"
-              placeholder="Enter subject name (e.g. Physics, Java Programming)"
+              className="form-control touch-input"
+              placeholder="Enter subject name"
               value={subject}
               onChange={(e) => handleSubjectChange(e.target.value)}
             />
           ) : (
             <select
               id="builder_subject"
-              className="form-control"
+              className="form-control touch-select"
               value={subject}
               onChange={(e) => handleSubjectChange(e.target.value)}
             >
-              {(SUBJECTS_BY_TRACK[track] || []).map((subj) => (
+              {subjectOptions.map((subj) => (
                 <option key={subj} value={subj}>
                   {subj}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label className="form-label" htmlFor="builder_topic">
+            Step 2 — Topic / Unit / Concept {track !== 'custom' && <span style={{ color: '#DC2626' }}>*</span>}
+          </label>
+          {track === 'custom' ? (
+            <input
+              id="builder_topic"
+              type="text"
+              className="form-control touch-input"
+              placeholder="Optional topic or unit name"
+              value={topic}
+              onChange={(e) => handleTopicChange(e.target.value)}
+            />
+          ) : (
+            <select
+              id="builder_topic"
+              required
+              className="form-control touch-select"
+              value={topic}
+              onChange={(e) => handleTopicChange(e.target.value)}
+            >
+              {topicOptions.map((top) => (
+                <option key={top} value={top}>
+                  {top}
                 </option>
               ))}
             </select>
@@ -313,8 +510,8 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
             required
             minLength={2}
             maxLength={200}
-            className="form-control"
-            placeholder="e.g. GATE Practice: Data Structures & Algorithms"
+            className="form-control touch-input"
+            placeholder="e.g. Data Structures & Algorithms — Unit 2"
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);
@@ -323,89 +520,107 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
           />
         </div>
 
-        {/* 4. Quick Setup Row */}
+        {/* 4. Questions (Max 50), Duration, Start Mode */}
         <div
           style={{
-            padding: '0.95rem 1rem',
+            padding: '0.9rem',
             borderRadius: '10px',
             background: '#F8FAFC',
             border: '1px solid #E2E8F0',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.85rem',
+            gap: '0.9rem',
           }}
         >
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', alignItems: 'flex-start' }}>
-            <div>
-              <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.78rem' }}>
-                Questions
-              </span>
-              <div style={{ display: 'flex', gap: '0.35rem' }}>
-                {QUESTION_COUNTS.map((cnt) => (
-                  <button
-                    key={cnt}
-                    type="button"
-                    onClick={() => setQuestionCount(cnt)}
-                    style={pillStyle(questionCount === cnt)}
-                  >
-                    {cnt}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.78rem' }}>
-                Duration
-              </span>
-              <div style={{ display: 'flex', gap: '0.35rem' }}>
-                {DURATIONS.map((mins) => (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => setDuration(mins)}
-                    style={pillStyle(duration === mins)}
-                  >
-                    {mins} min
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.78rem' }}>
-                Start Mode
-              </span>
-              <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+          {/* Questions (Max 50) */}
+          <div>
+            <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.8rem' }}>
+              Questions (Max 50)
+            </span>
+            <div className="eb-count-grid">
+              {QUICK_COUNTS.map((cnt) => (
                 <button
+                  key={cnt}
                   type="button"
-                  onClick={() => setStartMode('now')}
-                  style={{ ...pillStyle(startMode === 'now'), display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                  onClick={() => setQuestionCount(cnt)}
+                  style={pillBtnStyle(Number(questionCount) === cnt)}
                 >
-                  <Zap size={13} />
-                  Start Immediately
+                  {cnt}
                 </button>
+              ))}
+              <input
+                type="number"
+                min={1}
+                max={50}
+                aria-label="Custom question count (1 to 50)"
+                className="form-control"
+                value={questionCount}
+                onChange={(e) => handleCountInput(e.target.value)}
+                style={{
+                  minHeight: '44px',
+                  padding: '0.4rem',
+                  textAlign: 'center',
+                  fontWeight: 600,
+                  fontSize: '0.88rem',
+                  borderRadius: '8px',
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Duration */}
+          <div>
+            <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.8rem' }}>
+              Duration
+            </span>
+            <div className="eb-duration-grid">
+              {DURATIONS.map((mins) => (
                 <button
+                  key={mins}
                   type="button"
-                  onClick={() => setStartMode(startMode === 'later' ? 'now' : 'later')}
-                  style={{ ...pillStyle(startMode === 'later'), display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                  onClick={() => setDuration(mins)}
+                  style={pillBtnStyle(duration === mins)}
                 >
-                  <Calendar size={13} />
-                  Schedule later
+                  {mins}m
                 </button>
-              </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Start Time */}
+          <div>
+            <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.8rem' }}>
+              Start Time
+            </span>
+            <div className="eb-start-grid">
+              <button
+                type="button"
+                onClick={() => setStartMode('now')}
+                style={pillBtnStyle(startMode === 'now')}
+              >
+                <Zap size={14} />
+                <span>Start Now</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStartMode('later')}
+                style={pillBtnStyle(startMode === 'later')}
+              >
+                <Calendar size={14} />
+                <span>Schedule (IST)</span>
+              </button>
             </div>
           </div>
 
           {startMode === 'later' && (
-            <div className="form-group" style={{ marginBottom: 0, maxWidth: '300px' }}>
-              <label className="form-label" htmlFor="builder_scheduled_start" style={{ fontSize: '0.78rem' }}>
-                Scheduled Start (IST)
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label" htmlFor="builder_scheduled_start" style={{ fontSize: '0.8rem' }}>
+                Scheduled Date &amp; Time (IST)
               </label>
               <input
                 id="builder_scheduled_start"
                 type="datetime-local"
-                className="form-control"
+                className="form-control touch-input"
                 value={scheduledStart}
                 onChange={(e) => setScheduledStart(e.target.value)}
               />
@@ -413,71 +628,79 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
           )}
         </div>
 
-        {/* One-Click Question Loader */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        {/* Primary Load Questions Action */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary touch-btn"
             onClick={handleLoadQuestions}
             disabled={isLoadingQuestions}
-            style={{ background: '#0284C7', borderColor: '#0284C7', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+            style={{
+              width: '100%',
+              minHeight: '46px',
+              background: '#0284C7',
+              borderColor: '#0284C7',
+              fontWeight: 600,
+            }}
           >
-            <Sparkles size={15} />
-            <span>{isLoadingQuestions ? 'Loading Questions...' : 'Load Questions'}</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={handleAddQuestion}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-          >
-            <Plus size={14} />
-            <span>Add Question</span>
-          </button>
-
-          {sourceLabel && (
-            <span style={{ fontSize: '0.76rem', color: '#0369A1', fontWeight: 600 }}>
-              {sourceLabel} &bull; {questions.length} loaded
+            <Sparkles size={16} />
+            <span>
+              {isLoadingQuestions
+                ? 'Loading Questions...'
+                : `Load ${Math.max(1, Math.min(50, parseInt(questionCount, 10) || 10))} Questions`}
             </span>
-          )}
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <button
+              type="button"
+              className="btn btn-secondary touch-btn"
+              onClick={handleAddQuestion}
+              style={{ padding: '0 0.9rem' }}
+            >
+              <Plus size={15} />
+              <span>Add Question</span>
+            </button>
+
+            {sourceLabel && (
+              <span style={{ fontSize: '0.78rem', color: '#0369A1', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <CheckCircle2 size={14} color="#16A34A" />
+                {sourceLabel} &bull; {questions.length} ready
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Compact Editable Question Preview */}
+        {/* Clean Question Cards */}
         {questions.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0F172A', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                <CheckCircle2 size={15} color="#16A34A" />
-                Preview &amp; Edit Questions ({questions.length})
-              </span>
-            </div>
-
-            <div style={{ maxHeight: '280px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.6rem', paddingRight: '0.2rem' }}>
-              {questions.map((q, qIdx) => (
+          <div style={{ maxHeight: '320px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.7rem', paddingRight: '0.15rem' }}>
+            {questions.map((q, qIdx) => {
+              const isEditing = editingIdx === qIdx;
+              return (
                 <div
                   key={qIdx}
                   style={{
-                    padding: '0.75rem',
-                    borderRadius: '8px',
+                    padding: '0.85rem',
+                    borderRadius: '10px',
                     background: '#FFFFFF',
                     border: '1px solid #E2E8F0',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.5rem',
+                    gap: '0.6rem',
                   }}
                 >
+                  {/* Top Meta Bar */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#0F172A' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0F172A' }}>
                         Q{qIdx + 1}
                       </span>
                       {q.tag && (
                         <span
                           style={{
-                            fontSize: '0.68rem',
+                            fontSize: '0.7rem',
                             fontWeight: 600,
-                            padding: '0.1rem 0.45rem',
+                            padding: '0.12rem 0.5rem',
                             borderRadius: '9999px',
                             background: '#E0F2FE',
                             color: '#0369A1',
@@ -487,66 +710,141 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
                         </span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveQuestion(qIdx)}
-                      style={{ color: '#DC2626', fontSize: '0.72rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
-                    >
-                      <Trash2 size={12} /> Remove
-                    </button>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => setEditingIdx(isEditing ? null : qIdx)}
+                        aria-label={isEditing ? 'Done editing question' : 'Edit question'}
+                        style={{
+                          width: '36px',
+                          height: '36px',
+                          borderRadius: '8px',
+                          border: '1px solid #E2E8F0',
+                          background: isEditing ? '#E0F2FE' : '#FFFFFF',
+                          color: isEditing ? '#0369A1' : '#475569',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveQuestion(qIdx)}
+                        aria-label="Delete question"
+                        style={{
+                          width: '36px',
+                          height: '36px',
+                          borderRadius: '8px',
+                          border: '1px solid #FECACA',
+                          background: '#FEF2F2',
+                          color: '#DC2626',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
 
-                  <input
-                    type="text"
-                    className="form-control"
-                    placeholder="Question text..."
-                    value={q.question}
-                    onChange={(e) => handleQuestionChange(qIdx, 'question', e.target.value)}
-                    style={{ fontSize: '0.82rem', padding: '0.4rem 0.65rem' }}
-                  />
+                  {/* Full-width Question Text */}
+                  {isEditing ? (
+                    <textarea
+                      rows={2}
+                      className="form-control"
+                      placeholder="Question statement..."
+                      value={q.question}
+                      onChange={(e) => handleQuestionChange(qIdx, 'question', e.target.value)}
+                      style={{ width: '100%', fontSize: '0.86rem' }}
+                    />
+                  ) : (
+                    <p style={{ margin: 0, fontSize: '0.88rem', color: '#0F172A', fontWeight: 500, lineHeight: 1.45 }}>
+                      {q.question || '(Empty question — tap edit)'}
+                    </p>
+                  )}
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem' }}>
-                    {(q.options || ['', '', '', '']).slice(0, 4).map((opt, optIdx) => (
-                      <div key={optIdx} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <input
-                          type="radio"
-                          name={`correct_${qIdx}`}
-                          checked={Number(q.correct_index) === optIdx}
-                          onChange={() => handleQuestionChange(qIdx, 'correct_index', optIdx)}
-                        />
-                        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: Number(q.correct_index) === optIdx ? '#166534' : '#64748B' }}>
-                          {OPTION_LETTERS[optIdx]}
-                        </span>
-                        <input
-                          type="text"
-                          className="form-control"
-                          value={opt}
-                          placeholder={`Option ${OPTION_LETTERS[optIdx]}`}
-                          onChange={(e) => handleOptionChange(qIdx, optIdx, e.target.value)}
-                          style={{ fontSize: '0.78rem', padding: '0.3rem 0.5rem' }}
-                        />
-                      </div>
-                    ))}
+                  {/* 4 Stacked Option Rows (A–D) */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    {(q.options || ['', '', '', '']).slice(0, 4).map((opt, optIdx) => {
+                      const isCorrect = Number(q.correct_index) === optIdx;
+                      return (
+                        <div
+                          key={optIdx}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            padding: isEditing ? '0.25rem 0' : '0.45rem 0.65rem',
+                            borderRadius: '8px',
+                            background: isEditing ? 'transparent' : isCorrect ? '#F0FDF4' : '#F8FAFC',
+                            border: isEditing ? 'none' : `1px solid ${isCorrect ? '#BBF7D0' : '#E2E8F0'}`,
+                          }}
+                        >
+                          <input
+                            type="radio"
+                            name={`correct_${qIdx}`}
+                            checked={isCorrect}
+                            onChange={() => handleQuestionChange(qIdx, 'correct_index', optIdx)}
+                            style={{ flexShrink: 0 }}
+                          />
+                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: isCorrect ? '#166534' : '#475569', flexShrink: 0 }}>
+                            {OPTION_LETTERS[optIdx]}.
+                          </span>
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              className="form-control"
+                              value={opt}
+                              placeholder={`Option ${OPTION_LETTERS[optIdx]}`}
+                              onChange={(e) => handleOptionChange(qIdx, optIdx, e.target.value)}
+                              style={{ flex: 1, minHeight: '40px', fontSize: '0.82rem' }}
+                            />
+                          ) : (
+                            <span style={{ fontSize: '0.82rem', color: isCorrect ? '#166534' : '#334155', flex: 1 }}>
+                              {opt}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         )}
 
-        {/* Footer Actions */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', paddingTop: '0.85rem', borderTop: '1px solid #E2E8F0' }}>
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSubmitting}>
-            Cancel
-          </button>
+        {/* Full-Width Bottom Submit */}
+        <div
+          style={{
+            position: 'sticky',
+            bottom: 0,
+            background: '#FFFFFF',
+            paddingTop: '0.75rem',
+            borderTop: '1px solid #E2E8F0',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.5rem',
+          }}
+        >
           <button
             type="submit"
-            className="btn btn-primary"
+            className="btn btn-primary touch-btn"
             disabled={isSubmitting}
             id="btn-submit-exam"
-            style={{ background: '#0284C7', borderColor: '#0284C7', fontWeight: 600 }}
+            style={{
+              width: '100%',
+              minHeight: '46px',
+              background: '#0284C7',
+              borderColor: '#0284C7',
+              fontWeight: 600,
+            }}
           >
-            {isSubmitting ? 'Launching...' : 'Create & Launch Exam'}
+            {isSubmitting ? 'Launching Exam...' : 'Create & Launch Exam'}
           </button>
         </div>
       </form>

@@ -453,35 +453,39 @@ export const TeacherDashboard = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
       {/* Top Welcome & Actions Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1.2 }}>
-            Welcome, {user?.name || 'Instructor'}
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-            Classroom overview and real-time examination supervision console.
-          </p>
-        </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div style={{ minWidth: 0 }}>
+            <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1.2, margin: 0 }}>
+              Welcome, {user?.name || 'Instructor'}
+            </h1>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', marginTop: '0.2rem', marginBottom: 0 }}>
+              Classroom overview and real-time examination supervision.
+            </p>
+          </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={loadDashboardData}
-            title="Refresh dashboard data"
-          >
-            <RefreshCw size={15} />
-            <span className="hide-on-mobile">Refresh</span>
-          </button>
+          <div className="dashboard-header-actions">
+            <button
+              type="button"
+              className="btn btn-primary touch-btn"
+              onClick={() => setIsModalOpen(true)}
+              style={{ width: '100%', padding: '0 1rem' }}
+            >
+              <Plus size={17} />
+              <span>New Examination</span>
+            </button>
 
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setIsModalOpen(true)}
-          >
-            <Plus size={16} />
-            <span>New Examination</span>
-          </button>
+            <button
+              type="button"
+              className="btn btn-secondary touch-btn"
+              onClick={loadDashboardData}
+              title="Refresh dashboard data"
+              aria-label="Refresh dashboard data"
+              style={{ width: '44px', minWidth: '44px', height: '44px', padding: 0 }}
+            >
+              <RefreshCw size={16} />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -500,8 +504,8 @@ export const TeacherDashboard = () => {
         </div>
       )}
 
-      {/* FOUR COMPACT SUMMARY CARDS (Strict Rule C Requirement) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem' }}>
+      {/* KPI SUMMARY CARDS */}
+      <div className="dashboard-kpi-grid">
         {/* 1. Active Examinations */}
         <StatCard
           title="Active Examinations"
@@ -527,19 +531,9 @@ export const TeacherDashboard = () => {
           title="Connected Workstations"
           value={onlineStudents}
           icon={Laptop}
-          description="Active device heartbeats"
+          description={`${unresolvedAlerts} unresolved alerts`}
           color="var(--success)"
           bgIcon="var(--success-light)"
-        />
-
-        {/* 4. Unresolved Alerts */}
-        <StatCard
-          title="Unresolved Alerts"
-          value={unresolvedAlerts}
-          icon={AlertTriangle}
-          description="Pending instructor review"
-          color="var(--danger)"
-          bgIcon="var(--danger-light)"
         />
       </div>
 

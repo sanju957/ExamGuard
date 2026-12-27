@@ -9,13 +9,17 @@ export const examService = {
     return api.post('/exams', examData);
   },
 
+  async getSyllabus() {
+    return api.get('/api/exams/syllabus');
+  },
+
   async generateQuestions({ track, subject, count, topic, num_questions, difficulty_level }) {
-    const resolvedCount = Number(count ?? num_questions) || 10;
+    const resolvedCount = Math.max(1, Math.min(50, Number(count ?? num_questions) || 10));
     return api.post('/api/exams/generate-questions', {
       track: track || undefined,
       subject: subject || '',
-      count: resolvedCount,
       topic: topic || undefined,
+      count: resolvedCount,
       num_questions: resolvedCount,
       difficulty_level: difficulty_level || 'semester',
     });
