@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { ShieldCheck, AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import InstallAppButton from '../../components/common/InstallAppButton';
 
 export const TeacherLoginPage = () => {
   const [isRegister, setIsRegister] = useState(false);
@@ -162,6 +163,9 @@ export const TeacherLoginPage = () => {
               ExamGuard
             </span>
           </Link>
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.35rem' }}>
+            <InstallAppButton compact />
+          </div>
         </div>
 
         {/* Clean Tab Switch */}

@@ -27,7 +27,11 @@ from app.schemas.teacher import TeacherResponse
 from app.services.alert_service import alert_service
 from app.services.event_service import event_service
 from app.services.question_generator import VALID_DIFFICULTIES, generate_questions
+from app.pyq_bank import TRACK_SUBJECTS, sample_pyq_questions
 from app.websocket.manager import ws_manager
+import os
+import json
+import httpx
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +116,7 @@ def _build_exam_response(exam_obj, exam_id: Optional[str] = None, code: Optional
             status=exam_obj["status"],
             teacher_id=exam_obj["teacher_id"],
             exam_code=code if code is not None else exam_obj.get("exam_code"),
+            track=exam_obj.get("track"),
             subject=exam_obj.get("subject") or "General Computer Science",
             topic=exam_obj.get("topic"),
             num_questions=exam_obj.get("num_questions") or (len(questions) if questions else 10),
@@ -130,6 +135,7 @@ def _build_exam_response(exam_obj, exam_id: Optional[str] = None, code: Optional
         status=exam_obj.status,
         teacher_id=exam_obj.teacher_id,
         exam_code=code if code is not None else exam_obj.exam_code,
+        track=getattr(exam_obj, "track", None),
         subject=exam_obj.subject or "General Computer Science",
         topic=exam_obj.topic,
         num_questions=exam_obj.num_questions or 10,
@@ -266,6 +272,7 @@ async def create_exam(
         teacher_id=current_teacher.id,
         status=initial_status,
         exam_code=exam_code,
+        track=(payload.track or "").strip().lower() or None,
         subject=(payload.subject or "General Computer Science").strip(),
         topic=payload.topic.strip() if payload.topic and payload.topic.strip() else None,
         num_questions=payload.num_questions or (len(stored_questions) if stored_questions else 10),
@@ -284,25 +291,130 @@ async def create_exam(
     return _build_exam_response(exam)
 
 
+async def _generate_pyq_questions(track: str, subject: str, count: int) -> dict:
+    """Fetch GATE/Govt PYQs via Gemini when configured, with instant fallback to pyq_bank.py."""
+    safe_track = (track or "engineering").strip().lower()
+    if safe_track not in {"engineering", "govt", "custom"}:
+        safe_track = "engineering"
+    safe_subject = (subject or "").strip() or (
+        TRACK_SUBJECTS[safe_track][0] if safe_track in TRACK_SUBJECTS else "General"
+    )
+    safe_count = max(1, min(50, int(count or 10)))
+
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if api_key and safe_track in {"engineering", "govt", "custom"}:
+        track_label = (
+            "GATE CS/IT/EC/EE previous year examination"
+            if safe_track == "engineering"
+            else "Indian Government Competitive Exam (SSC CGL / UPSC Prelims / IBPS PO / RRB NTPC) previous year"
+            if safe_track == "govt"
+            else "standard university/competitive"
+        )
+        prompt = (
+            f"Return strictly a JSON array of exactly {safe_count} authentic multiple-choice questions "
+            f"for subject '{safe_subject}' styled after {track_label} papers. "
+            "Each item must be a JSON object with keys: "
+            '"question" (string), "options" (array of 4 strings), "correct_index" (integer 0-3), '
+            '"tag" (string, e.g. "[GATE CS 2023]" or "[SSC CGL PYQ]"), "explanation" (concise string). '
+            "Do not include markdown code fences or extra text."
+        )
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"gemini-2.0-flash:generateContent?key={api_key}"
+        )
+        try:
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                resp = await client.post(
+                    url,
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {"temperature": 0.3},
+                    },
+                )
+            if resp.status_code == 200:
+                data = resp.json()
+                text = (
+                    data.get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                    .strip()
+                )
+                text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
+                parsed = json.loads(text)
+                if isinstance(parsed, list) and len(parsed) > 0:
+                    cleaned = []
+                    for item in parsed[:safe_count]:
+                        opts = item.get("options") if isinstance(item, dict) else None
+                        if (
+                            isinstance(item, dict)
+                            and isinstance(item.get("question"), str)
+                            and isinstance(opts, list)
+                            and len(opts) == 4
+                        ):
+                            c_idx = int(item.get("correct_index", 0))
+                            cleaned.append({
+                                "question": item["question"].strip(),
+                                "options": [str(o).strip() for o in opts],
+                                "correct_index": c_idx if 0 <= c_idx < 4 else 0,
+                                "tag": str(item.get("tag") or ("[GATE PYQ]" if safe_track == "engineering" else "[Govt PYQ]")),
+                                "explanation": str(item.get("explanation") or "").strip(),
+                            })
+                    if cleaned:
+                        return {
+                            "track": safe_track,
+                            "subject": safe_subject,
+                            "count": len(cleaned),
+                            "source": "gemini",
+                            "questions": cleaned,
+                        }
+        except Exception as exc:
+            logger.debug("Gemini PYQ generation skipped/fallback: %s", exc)
+
+    questions = sample_pyq_questions(safe_track, safe_subject, safe_count)
+    return {
+        "track": safe_track,
+        "subject": safe_subject,
+        "count": len(questions),
+        "source": "pyq_bank",
+        "questions": questions,
+    }
+
+
 @router.post(
     "/generate-questions",
     status_code=status.HTTP_200_OK,
-    summary="Generate researched MCQs for an examination",
+    summary="Generate GATE/Govt PYQs or researched MCQs for an examination",
 )
 @api_router.post(
     "/generate-questions",
     status_code=status.HTTP_200_OK,
-    summary="Generate researched MCQs for an examination",
+    summary="Generate GATE/Govt PYQs or researched MCQs for an examination",
 )
 async def generate_exam_questions(
     payload: GenerateQuestionsRequest,
     current_teacher: TeacherResponse = Depends(get_current_teacher),
 ):
-    """Generate topic-accurate MCQs matching subject, topic, question count, and difficulty level."""
+    """Fetch authentic GATE/Govt PYQs (with optional Gemini generation) or legacy topic MCQs."""
+    if payload.track:
+        target_count = payload.count or payload.num_questions or 10
+        return await _generate_pyq_questions(
+            track=payload.track,
+            subject=payload.subject,
+            count=target_count,
+        )
+
+    subject_text = (payload.subject or "").strip()
+    if len(subject_text) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Subject must be at least 2 characters long.",
+        )
+
     return await generate_questions(
-        subject=payload.subject,
+        subject=subject_text,
         topic=payload.topic,
-        num_questions=payload.num_questions,
+        num_questions=payload.count or payload.num_questions,
         difficulty_level=payload.difficulty_level,
     )
 

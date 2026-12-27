@@ -11,6 +11,7 @@ class ExamQuestionSchema(BaseModel):
     question: str = Field(..., min_length=2)
     options: List[str] = Field(..., min_length=2, max_length=6)
     correct_index: int = Field(0, ge=0, le=5)
+    tag: Optional[str] = None
     explanation: str = ""
 
 
@@ -23,10 +24,12 @@ class StudentExamQuestionSchema(BaseModel):
 
 
 class GenerateQuestionsRequest(BaseModel):
-    """Payload for generating researched MCQs on a subject and difficulty level."""
+    """Payload for generating GATE/Govt PYQs or researched MCQs on a subject."""
 
-    subject: str = Field(..., min_length=2, max_length=200)
+    track: Optional[str] = Field(default=None, description="engineering | govt | custom")
+    subject: str = Field(default="", max_length=200)
     topic: Optional[str] = Field(default=None, max_length=200)
+    count: Optional[int] = Field(default=None, ge=1, le=50)
     num_questions: int = Field(default=10, ge=1, le=50)
     difficulty_level: str = Field(default="semester")
 
@@ -37,6 +40,7 @@ class ExamCreateRequest(BaseModel):
     title: str = Field(..., min_length=2, max_length=200)
     duration: int = Field(..., gt=0, description="Duration in minutes")
     teacher_id: Optional[str] = None
+    track: Optional[str] = Field(default=None, max_length=40)
     subject: Optional[str] = Field(default="General Computer Science", max_length=200)
     topic: Optional[str] = Field(default=None, max_length=200)
     num_questions: int = Field(default=10, ge=1, le=50)
@@ -71,6 +75,7 @@ class ExamResponse(BaseModel):
     status: str
     teacher_id: str
     exam_code: Optional[str] = None
+    track: Optional[str] = None
     subject: Optional[str] = None
     topic: Optional[str] = None
     num_questions: int = 10

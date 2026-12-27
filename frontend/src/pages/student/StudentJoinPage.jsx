@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Laptop, User, Hash, Key, ShieldCheck, AlertCircle, ArrowRight, Info } from 'lucide-react';
 import { useStudent } from '../../context/StudentContext';
+import InstallAppButton from '../../components/common/InstallAppButton';
 
 export const StudentJoinPage = () => {
   const navigate = useNavigate();
@@ -94,6 +95,9 @@ export const StudentJoinPage = () => {
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.4rem' }}>
           Connect your device to the active proctoring session to take your test.
         </p>
+        <div style={{ marginTop: '0.85rem', display: 'flex', justifyContent: 'center' }}>
+          <InstallAppButton />
+        </div>
       </div>
 
       <div className="card" style={{ padding: '2rem' }}>

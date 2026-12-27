@@ -7,6 +7,7 @@ import {
   Laptop,
   CheckCircle2,
 } from 'lucide-react';
+import InstallAppButton from '../components/common/InstallAppButton';
 
 export const LandingPage = () => {
   return (
@@ -81,6 +82,8 @@ export const LandingPage = () => {
               <span className="status-dot online" />
               <span>System Connected</span>
             </div>
+
+            <InstallAppButton compact />
 
             <Link
               to="/teacher/login"

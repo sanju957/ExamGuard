@@ -24,6 +24,10 @@ import {
   Copy,
   Check,
   Link2,
+  Download,
+  BarChart2,
+  Square,
+  Play,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import examService from '../../services/examService';
@@ -99,6 +103,87 @@ export const LiveMonitoringPage = () => {
   const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [activeTab, setActiveTab] = useState('live'); // 'live' | 'alerts' | 'results'
+  const [examResults, setExamResults] = useState(null);
+  const [resultsLoading, setResultsLoading] = useState(false);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+
+  const formatIST = (value) => {
+    if (!value) return 'Now';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return 'Now';
+    return d.toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }) + ' IST';
+  };
+
+  const fetchResults = useCallback(async () => {
+    if (!selectedExamId) return;
+    setResultsLoading(true);
+    try {
+      const data = await examService.getExamResults(selectedExamId);
+      setExamResults(data || null);
+    } catch {
+      setExamResults(null);
+    } finally {
+      setResultsLoading(false);
+    }
+  }, [selectedExamId]);
+
+  useEffect(() => {
+    if (activeTab === 'results' && selectedExamId) {
+      fetchResults();
+    }
+  }, [activeTab, selectedExamId, fetchResults]);
+
+  const handleToggleExamStatus = async () => {
+    const current = exams.find((e) => (e.id || e._id) === selectedExamId);
+    if (!current) return;
+    const nextStatus = current.status === 'active' ? 'completed' : 'active';
+    setStatusUpdating(true);
+    try {
+      await examService.updateExamStatus(selectedExamId, nextStatus);
+      setExams((prev) =>
+        prev.map((e) => ((e.id || e._id) === selectedExamId ? { ...e, status: nextStatus } : e))
+      );
+    } catch (err) {
+      alert(`Could not update exam status: ${err.problem?.detail || err.message}`);
+    } finally {
+      setStatusUpdating(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const rows = examResults?.results || [];
+    const examMeta = exams.find((e) => (e.id || e._id) === selectedExamId);
+    const headers = ['Student Name', 'USN / Roll No', 'Attempted', 'Correct', 'Wrong', 'Total Questions', 'Score %', 'Submitted At (IST)'];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const lines = [
+      headers.map(escapeCsv).join(','),
+      ...rows.map((r) => [
+        r.student_name,
+        r.usn,
+        r.attempted_count,
+        r.correct_count,
+        r.wrong_count,
+        r.total_questions,
+        r.score_percentage,
+        r.submitted_at ? formatIST(r.submitted_at) : '',
+      ].map(escapeCsv).join(',')),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `exam_results_${examMeta?.exam_code || 'report'}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const handleCopyCode = (code) => {
     if (!code) return;
@@ -548,11 +633,26 @@ export const LiveMonitoringPage = () => {
           </div>
 
           {selectedExam && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginTop: '1.15rem', flexWrap: 'wrap' }}>
+              {(selectedExam.track === 'engineering' || selectedExam.track === 'govt') && (
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    padding: '0.2rem 0.55rem',
+                    borderRadius: '9999px',
+                    background: selectedExam.track === 'engineering' ? '#E0F2FE' : '#FEF3C7',
+                    border: `1px solid ${selectedExam.track === 'engineering' ? '#BAE6FD' : '#FDE68A'}`,
+                    color: selectedExam.track === 'engineering' ? '#0369A1' : '#92400E',
+                  }}
+                >
+                  {selectedExam.track === 'engineering' ? 'GATE' : 'Govt PYQ'}
+                </span>
+              )}
+
               {selectedExam.exam_code && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: '#e8f0fe', padding: '0.2rem 0.55rem', borderRadius: '6px', border: '1px solid #c2e7ff' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#174ea6' }}>Code:</span>
-                  <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#1a73e8' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: '#E0F2FE', padding: '0.25rem 0.65rem', borderRadius: '8px', border: '1px solid #BAE6FD' }}>
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 800, fontSize: '0.95rem', letterSpacing: '0.12em', color: '#0369A1' }}>
                     {selectedExam.exam_code}
                   </span>
                   <button
@@ -560,7 +660,7 @@ export const LiveMonitoringPage = () => {
                     onClick={() => handleCopyCode(selectedExam.exam_code)}
                     title="Copy Exam Code"
                     className="btn btn-secondary btn-icon"
-                    style={{ width: '22px', height: '22px', padding: 0 }}
+                    style={{ width: '24px', height: '24px', padding: 0, background: '#FFFFFF' }}
                   >
                     {copiedCode ? <Check size={12} color="var(--success)" /> : <Copy size={12} />}
                   </button>
@@ -573,18 +673,32 @@ export const LiveMonitoringPage = () => {
                 onClick={() => handleCopyJoinLink(selectedExam.exam_code)}
                 title="Copy Direct Join Link for Students"
                 className="btn btn-secondary btn-sm"
-                style={{ fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
+                style={{ fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
               >
                 {copiedLink ? <Check size={13} color="var(--success)" /> : <Link2 size={13} />}
-                <span>{copiedLink ? 'Copied Join Link!' : 'Copy Join Link'}</span>
+                <span>{copiedLink ? 'Copied!' : 'Copy Link'}</span>
               </button>
 
-              <span className="badge badge-info">
-                Duration: {selectedExam.duration}m
-              </span>
-              <span className="badge badge-neutral">
-                Status: {selectedExam.status}
-              </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={statusUpdating}
+                onClick={handleToggleExamStatus}
+                style={{
+                  background: selectedExam.status === 'active' ? '#FEE2E2' : '#DCFCE7',
+                  color: selectedExam.status === 'active' ? '#991B1B' : '#166534',
+                  border: `1px solid ${selectedExam.status === 'active' ? '#FECACA' : '#BBF7D0'}`,
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {selectedExam.status === 'active' ? <Square size={12} /> : <Play size={12} />}
+                <span>{selectedExam.status === 'active' ? 'End Exam' : 'Reopen Exam'}</span>
+              </button>
             </div>
           )}
         </div>
@@ -775,8 +889,113 @@ export const LiveMonitoringPage = () => {
         </div>
       )}
 
+      {/* Clean Supervision Tabs */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', borderBottom: '1px solid #E2E8F0', paddingBottom: '0.65rem' }}>
+        {[
+          { id: 'live', label: `Live Students & Feeds (${students.length})`, icon: Users },
+          { id: 'alerts', label: `Integrity Alerts (${alerts.length})`, icon: AlertTriangle },
+          { id: 'results', label: 'Results & Export CSV', icon: BarChart2 },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                padding: '0.48rem 0.9rem',
+                borderRadius: '8px',
+                border: isActive ? '1px solid #0284C7' : '1px solid #E2E8F0',
+                background: isActive ? '#E0F2FE' : '#FFFFFF',
+                color: isActive ? '#0369A1' : '#475569',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Icon size={15} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Results & Export CSV Tab */}
+      {activeTab === 'results' && (
+        <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
+                Student Results
+              </h2>
+              <span style={{ fontSize: '0.8rem', color: '#64748B' }}>
+                {examResults ? `${examResults.total_students} submissions • Avg score: ${examResults.average_score}%` : 'Scores and submission timestamps in IST'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={fetchResults}>
+                <RefreshCw size={14} />
+                <span>Refresh</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={handleExportCsv}
+                disabled={!examResults?.results?.length}
+                style={{ background: '#0284C7', borderColor: '#0284C7' }}
+              >
+                <Download size={14} />
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          {resultsLoading ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '2.5rem' }}>
+              <div className="loading-spinner" />
+            </div>
+          ) : !examResults?.results?.length ? (
+            <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: '#64748B', fontSize: '0.88rem' }}>
+              No student submissions recorded yet for this examination.
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left' }}>
+                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Student</th>
+                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>USN / Roll</th>
+                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Attempted</th>
+                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Correct</th>
+                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Score</th>
+                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Submitted (IST)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {examResults.results.map((r) => (
+                    <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#0F172A' }}>{r.student_name}</td>
+                      <td style={{ padding: '0.65rem 0.75rem', fontFamily: "'JetBrains Mono', monospace", fontSize: '0.8rem', color: '#475569' }}>{r.usn}</td>
+                      <td style={{ padding: '0.65rem 0.75rem', color: '#475569' }}>{r.attempted_count} / {r.total_questions}</td>
+                      <td style={{ padding: '0.65rem 0.75rem', color: '#166534', fontWeight: 600 }}>{r.correct_count}</td>
+                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700, color: '#0369A1' }}>{r.score_percentage}%</td>
+                      <td style={{ padding: '0.65rem 0.75rem', color: '#64748B', whiteSpace: 'nowrap' }}>{formatIST(r.submitted_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Main Classroom Layout: Student Workstations Grid (Left) + Live Monitoring Panel (Right) */}
-      <div className="monitoring-split-grid">
+      <div className="monitoring-split-grid" style={{ display: activeTab === 'results' ? 'none' : undefined }}>
         {/* Left Area: Digital Examination Classroom Grid */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="card" style={{ padding: '1.25rem' }}>
@@ -1203,7 +1422,7 @@ export const LiveMonitoringPage = () => {
 
                       <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block' }}>
-                          {ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString() : 'Now'}
+                          {formatIST(ev.timestamp)}
                         </span>
                       </div>
                     </div>

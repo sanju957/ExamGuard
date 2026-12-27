@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import examService from '../../services/examService';
+import InstallAppButton from './InstallAppButton';
 
 export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
   const { user, isAuthenticated, logout } = useAuth();
@@ -115,8 +116,10 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
         )}
       </div>
 
-      {/* Right side: Real Connectivity Status & Teacher Profile */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+      {/* Right side: Install App, Real Connectivity Status & Teacher Profile */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+        <InstallAppButton compact />
+
         {/* Connection status based on actual backend connectivity */}
         <div
           style={{
@@ -130,6 +133,8 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
             fontSize: '0.75rem',
             fontWeight: 600,
             color: backendConnected ? 'var(--success-text)' : 'var(--danger-text)',
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
           }}
         >
           <span className={`status-dot ${backendConnected ? 'online' : 'offline'}`} />

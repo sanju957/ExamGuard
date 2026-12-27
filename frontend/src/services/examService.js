@@ -9,11 +9,14 @@ export const examService = {
     return api.post('/exams', examData);
   },
 
-  async generateQuestions({ subject, topic, num_questions, difficulty_level }) {
+  async generateQuestions({ track, subject, count, topic, num_questions, difficulty_level }) {
+    const resolvedCount = Number(count ?? num_questions) || 10;
     return api.post('/api/exams/generate-questions', {
-      subject,
+      track: track || undefined,
+      subject: subject || '',
+      count: resolvedCount,
       topic: topic || undefined,
-      num_questions: Number(num_questions) || 10,
+      num_questions: resolvedCount,
       difficulty_level: difficulty_level || 'semester',
     });
   },

@@ -15,6 +15,7 @@ class Exam(MongoBaseModel):
     status: str = "scheduled"  # Options: "scheduled", "active", "completed", "cancelled"
     teacher_id: str
     exam_code: Optional[str] = None
+    track: Optional[str] = None  # "engineering" | "govt" | "custom"
     subject: Optional[str] = "General Computer Science"
     topic: Optional[str] = None
     num_questions: int = 10
