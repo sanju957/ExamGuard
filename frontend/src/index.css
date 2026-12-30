@@ -9,24 +9,24 @@
    ========================================================================== */
 
 :root {
-  /* Google Classroom / Google Workspace-Inspired Calm Palette */
-  --primary: #3478B9;
-  --primary-hover: #2A6399;
-  --primary-light: #EAF2FA;
-  --primary-subtle: #F4F7FB;
-  --primary-border: #C9DDF1;
-  --primary-text: #2A6399;
+  /* ExamGuard Dark Navy, Light Blue & White System (50% #F2F7FF / 50% #FFFFFF) */
+  --primary: #0B3268;
+  --primary-hover: #1456A0;
+  --primary-light: #DCEBFF;
+  --primary-subtle: #F2F7FF;
+  --primary-border: #DCEBFF;
+  --primary-text: #0B3268;
 
   /* Secondary Accents */
-  --navy: #1C2B40;
-  --navy-light: #EAF2FA;
-  --navy-border: #C9DDF1;
+  --navy: #0B3268;
+  --navy-light: #DCEBFF;
+  --navy-border: #C2DCFF;
 
-  --secondary: #68778A;
-  --secondary-hover: #1C2B40;
-  --secondary-light: #F1F5F9;
+  --secondary: #64748B;
+  --secondary-hover: #17243A;
+  --secondary-light: #F2F7FF;
 
-  /* Status Colors (subtle fills + crisp text) */
+  /* Status Colors (subtle fills only) */
   --success: #15803D;
   --success-light: #ECFDF5;
   --success-border: #BBF7D0;
@@ -39,36 +39,36 @@
   --danger-light: #FEF2F2;
   --danger-border: #FECACA;
   --danger-text: #B91C1C;
-  --info: #3478B9;
-  --info-light: #EAF2FA;
-  --info-text: #2A6399;
+  --info: #1456A0;
+  --info-light: #DCEBFF;
+  --info-text: #0B3268;
 
   /* Neutral Surface Palette */
-  --bg-page: #F4F7FB;
+  --bg-page: #F2F7FF;
   --bg-surface: #FFFFFF;
-  --bg-surface-alt: #F8FAFC;
+  --bg-surface-alt: #F2F7FF;
   --bg-card: #FFFFFF;
   --bg-sidebar: #FFFFFF;
   --bg-header: #FFFFFF;
 
   /* Text Colors */
-  --text-main: #1C2B40;
-  --text-muted: #68778A;
-  --text-dim: #68778A;
+  --text-main: #17243A;
+  --text-muted: #64748B;
+  --text-dim: #64748B;
   --text-inverse: #FFFFFF;
 
   /* Borders & Soft Shadows */
-  --border-color: #E1E8F0;
-  --border-subtle: #EDF2F7;
-  --border-focus: #3478B9;
-  --shadow-sm: 0 1px 2px rgba(28, 43, 64, 0.04);
-  --shadow-md: 0 2px 6px rgba(28, 43, 64, 0.06);
-  --shadow-lg: 0 8px 20px rgba(28, 43, 64, 0.08);
+  --border-color: #DCEBFF;
+  --border-subtle: #E2E8F0;
+  --border-focus: #1456A0;
+  --shadow-sm: 0 1px 2px rgba(11, 50, 104, 0.05);
+  --shadow-md: 0 2px 6px rgba(11, 50, 104, 0.07);
+  --shadow-lg: 0 8px 20px rgba(11, 50, 104, 0.1);
 
   /* Dimensions & Spacing */
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 14px;
+  --radius-lg: 16px;
   --radius-full: 9999px;
   --sidebar-width: 240px;
   --sidebar-collapsed-width: 72px;
@@ -86,9 +86,9 @@
 html, body {
   height: 100%;
   overflow-x: hidden;
-  font-family: 'Google Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #F4F7FB;
-  color: #1C2B40;
+  font-family: 'Inter', 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #F2F7FF;
+  color: #17243A;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -1196,17 +1196,47 @@ html, body, #root, .app-layout, .main-wrapper {
   font-size: 0.85rem;
 }
 
+.teacher-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .teacher-summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .teacher-summary-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.teacher-main-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .teacher-main-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .clean-table thead tr {
-  background: #F8FAFC;
-  border-bottom: 1px solid #E1E8F0;
+  background: #DCEBFF;
+  border-bottom: 1px solid #C2DCFF;
 }
 
 .clean-table th {
   text-align: left;
-  padding: 0.7rem 0.9rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #68778A;
+  padding: 0.72rem 0.9rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #0B3268;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   white-space: nowrap;

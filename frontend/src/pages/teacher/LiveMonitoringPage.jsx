@@ -1,83 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import {
-  Radio,
-  Users,
-  AlertTriangle,
-  Activity,
-  CheckCircle,
-  Clock,
-  Eye,
-  RefreshCw,
-  Search,
-  Filter,
-  Maximize2,
-  Minimize2,
-  Shield,
-  Laptop,
-  Video,
-  VideoOff,
-  Monitor,
-  ExternalLink,
-  ShieldCheck,
-  CheckCircle2,
-  Copy,
-  Check,
-  Link2,
-  Download,
-  BarChart2,
-  Square,
-  Play,
-} from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Users, RefreshCw, AlertTriangle, Eye, Clock, Copy, Check } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import examService from '../../services/examService';
-import alertService from '../../services/alertService';
 import { ExamWebSocketClient } from '../../services/websocketService';
-import screenShareService from '../../services/screenShareService';
-import StatusBadge from '../../components/common/StatusBadge';
-
-// Helper component to reliably attach a student's MediaStream to an isolated video element
-const WorkstationTileVideo = ({ stream }) => {
-  const videoRef = useRef(null);
-
-  useEffect(() => {
-    const videoEl = videoRef.current;
-    if (!videoEl) return;
-
-    if (stream) {
-      videoEl.muted = true;
-      videoEl.playsInline = true;
-      if (videoEl.srcObject !== stream) {
-        videoEl.srcObject = stream;
-      }
-      videoEl.play().catch(() => {});
-
-      const handleTrackUnmute = () => {
-        videoEl.play().catch(() => {});
-      };
-      const videoTracks = typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks() : [];
-      videoTracks.forEach((track) => track.addEventListener('unmute', handleTrackUnmute));
-
-      return () => {
-        videoTracks.forEach((track) => track.removeEventListener('unmute', handleTrackUnmute));
-      };
-    }
-
-    videoEl.srcObject = null;
-  }, [stream]);
-
-  return (
-    <video
-      ref={videoRef}
-      autoPlay
-      playsInline
-      muted
-      onLoadedMetadata={(e) => e.currentTarget.play().catch(() => {})}
-      onCanPlay={(e) => e.currentTarget.play().catch(() => {})}
-      style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain', background: '#0f172a' }}
-    />
-  );
-};
+import Modal from '../../components/common/Modal';
+import { formatISTDateTime, formatISTTime } from '../../utils/formatIST';
 
 export const LiveMonitoringPage = () => {
   const { token } = useAuth();
@@ -85,1425 +13,526 @@ export const LiveMonitoringPage = () => {
   const selectedExamId = searchParams.get('exam_id') || '';
 
   const [exams, setExams] = useState([]);
-  const [students, setStudents] = useState([]);
+  const [candidates, setCandidates] = useState([]);
   const [events, setEvents] = useState([]);
   const [alerts, setAlerts] = useState([]);
-  const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'connecting' | 'connected' | 'disconnected'
-  const [selectedStudentId, setSelectedStudentId] = useState(null);
-  const [eventFilter, setEventFilter] = useState('all');
-  const [loadingInitial, setLoadingInitial] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-
-  // Screen and Camera Sharing states
-  const [screenStream, setScreenStream] = useState(null);
-  const [studentStreams, setStudentStreams] = useState({}); // { [studentId]: MediaStream } (Screen)
-  const [cameraStreams, setCameraStreams] = useState({}); // { [studentId]: MediaStream } (Camera)
-  const [screenStatus, setScreenStatus] = useState('waiting'); // 'waiting' | 'active' | 'stopped'
-  const [sharingStudentId, setSharingStudentId] = useState(null);
-  const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState('reconnecting');
+  const [loading, setLoading] = useState(true);
+  const [selectedCandidate, setSelectedCandidate] = useState(null);
   const [copiedCode, setCopiedCode] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [activeTab, setActiveTab] = useState('live'); // 'live' | 'alerts' | 'results'
-  const [examResults, setExamResults] = useState(null);
-  const [resultsLoading, setResultsLoading] = useState(false);
-  const [statusUpdating, setStatusUpdating] = useState(false);
 
-  const formatIST = (value) => {
-    if (!value) return 'Now';
-    const d = new Date(value);
-    if (isNaN(d.getTime())) return 'Now';
-    return d.toLocaleTimeString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }) + ' IST';
-  };
-
-  const fetchResults = useCallback(async () => {
-    if (!selectedExamId) return;
-    setResultsLoading(true);
-    try {
-      const data = await examService.getExamResults(selectedExamId);
-      setExamResults(data || null);
-    } catch {
-      setExamResults(null);
-    } finally {
-      setResultsLoading(false);
-    }
-  }, [selectedExamId]);
+  const wsRef = useRef(null);
 
   useEffect(() => {
-    if (activeTab === 'results' && selectedExamId) {
-      fetchResults();
-    }
-  }, [activeTab, selectedExamId, fetchResults]);
-
-  const handleToggleExamStatus = async () => {
-    const current = exams.find((e) => (e.id || e._id) === selectedExamId);
-    if (!current) return;
-    const nextStatus = current.status === 'active' ? 'completed' : 'active';
-    setStatusUpdating(true);
-    try {
-      await examService.updateExamStatus(selectedExamId, nextStatus);
-      setExams((prev) =>
-        prev.map((e) => ((e.id || e._id) === selectedExamId ? { ...e, status: nextStatus } : e))
-      );
-    } catch (err) {
-      alert(`Could not update exam status: ${err.problem?.detail || err.message}`);
-    } finally {
-      setStatusUpdating(false);
-    }
-  };
-
-  const handleExportCsv = () => {
-    const rows = examResults?.results || [];
-    const examMeta = exams.find((e) => (e.id || e._id) === selectedExamId);
-    const headers = ['Student Name', 'USN / Roll No', 'Attempted', 'Correct', 'Wrong', 'Total Questions', 'Score %', 'Submitted At (IST)'];
-    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-    const lines = [
-      headers.map(escapeCsv).join(','),
-      ...rows.map((r) => [
-        r.student_name,
-        r.usn,
-        r.attempted_count,
-        r.correct_count,
-        r.wrong_count,
-        r.total_questions,
-        r.score_percentage,
-        r.submitted_at ? formatIST(r.submitted_at) : '',
-      ].map(escapeCsv).join(',')),
-    ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `exam_results_${examMeta?.exam_code || 'report'}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleCopyCode = (code) => {
-    if (!code) return;
-    navigator.clipboard.writeText(code);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
-  };
-
-  const handleCopyJoinLink = (code) => {
-    const origin = window.location.origin;
-    const link = code ? `${origin}/student/join?code=${encodeURIComponent(code)}` : `${origin}/student/join`;
-    navigator.clipboard.writeText(link);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
-  };
-
-  const wsClientRef = useRef(null);
-  const screenReceiverRef = useRef(null);
-  const videoContainerRef = useRef(null);
-
-  // Fetch Teacher Exams
-  useEffect(() => {
-    const fetchExams = async () => {
-      try {
-        const data = await examService.listExams(0, 100);
+    examService
+      .listExams(0, 100)
+      .then((data) => {
         const list = Array.isArray(data) ? data : [];
         setExams(list);
         if (!selectedExamId && list.length > 0) {
-          const firstId = list[0].id || list[0]._id;
-          setSearchParams({ exam_id: firstId }, { replace: true });
+          setSearchParams({ exam_id: list[0].id || list[0]._id }, { replace: true });
         }
-      } catch (err) {
-        console.error('Failed to fetch exams:', err);
-      }
-    };
-    fetchExams();
+      })
+      .catch(() => setExams([]));
   }, []);
 
-  // WebRTC Screen Sharing Subscription for selected exam
+  const fetchMonitoringData = async (examId) => {
+    if (!examId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const [studs, evs, alts] = await Promise.all([
+        examService.listExamStudents(examId).catch(() => []),
+        examService.listExamEvents(examId, 0, 200).catch(() => []),
+        examService.listExamAlerts(examId, null, null, 0, 100).catch(() => []),
+      ]);
+      setCandidates(Array.isArray(studs) ? studs : []);
+      setEvents(Array.isArray(evs) ? evs : []);
+      setAlerts(Array.isArray(alts) ? alts : []);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    if (!selectedExamId) return;
+    if (!selectedExamId) {
+      setLoading(false);
+      return;
+    }
+    fetchMonitoringData(selectedExamId);
 
-    const receiver = screenShareService.subscribeToStudentScreen(
-      selectedExamId,
-      null, // Listen for all students in this exam session
-      {
-        onStream: (stream, sId, streamType = 'screen') => {
-          if (streamType === 'camera') {
-            setCameraStreams((prev) => ({ ...prev, [sId]: stream }));
-            setStudents((prev) =>
-              prev.map((s) => {
-                const id = s.id || s._id;
-                if (id === sId || s.student_identifier === sId) {
-                  return { ...s, isCameraSharing: true };
-                }
-                return s;
-              })
-            );
-          } else {
-            setStudentStreams((prev) => ({ ...prev, [sId]: stream }));
-            setScreenStream(stream);
-            setSharingStudentId(sId);
-            setScreenStatus('active');
-            setStudents((prev) =>
-              prev.map((s) => {
-                const id = s.id || s._id;
-                if (id === sId || s.student_identifier === sId) {
-                  return { ...s, isScreenSharing: true };
-                }
-                return s;
-              })
-            );
-          }
-        },
-        onStatusChange: (status, sId, streamType = 'screen') => {
-          if (status === 'stopped') {
-            if (!streamType || streamType === 'camera') {
-              setCameraStreams((prev) => {
-                const updated = { ...prev };
-                if (sId) delete updated[sId];
-                return updated;
-              });
-              setStudents((prev) =>
-                prev.map((s) => {
-                  const id = s.id || s._id;
-                  if (id === sId || s.student_identifier === sId) {
-                    return { ...s, isCameraSharing: false };
-                  }
-                  return s;
-                })
-              );
-            }
-            if (!streamType || streamType === 'screen') {
-              setStudentStreams((prev) => {
-                const updated = { ...prev };
-                if (sId) delete updated[sId];
-                return updated;
-              });
-              if (!sId || sharingStudentId === sId) {
-                setScreenStream(null);
-                setScreenStatus('stopped');
-              }
-              setStudents((prev) =>
-                prev.map((s) => {
-                  const id = s.id || s._id;
-                  if (id === sId || s.student_identifier === sId) {
-                    return { ...s, isScreenSharing: false };
-                  }
-                  return s;
-                })
-              );
-            }
-          } else if (status === 'active') {
-            if (streamType === 'screen') {
-              setSharingStudentId(sId);
-              setScreenStatus('active');
-            }
-          }
-        },
-        sendTeacherSignal: (signal) => {
-          if (wsClientRef.current) {
-            wsClientRef.current.send(signal);
-          }
-        },
-      }
-    );
-
-    screenReceiverRef.current = receiver;
-
-    return () => {
-      if (receiver && typeof receiver.cleanup === 'function') {
-        receiver.cleanup();
-      }
-      screenReceiverRef.current = null;
-      setScreenStream(null);
-      setStudentStreams({});
-      setCameraStreams({});
-      setScreenStatus('waiting');
-    };
-  }, [selectedExamId]);
-
-  // When selectedExamId or token changes, fetch initial data and connect WebSocket
-  useEffect(() => {
-    if (!selectedExamId) return;
-
-    let isMounted = true;
-    setLoadingInitial(true);
-
-    const initExamData = async () => {
-      try {
-        const [studentsData, eventsData, alertsData] = await Promise.all([
-          examService.listExamStudents(selectedExamId).catch(() => []),
-          examService.listExamEvents(selectedExamId, 0, 100).catch(() => []),
-          examService.listExamAlerts(selectedExamId, null, null, 0, 50).catch(() => []),
-        ]);
-
-        if (isMounted) {
-          const studentList = Array.isArray(studentsData) ? studentsData : [];
-          setStudents(studentList);
-          setEvents(Array.isArray(eventsData) ? eventsData : []);
-          setAlerts(Array.isArray(alertsData) ? alertsData : []);
-          setLoadingInitial(false);
-
-          // Check if any recent event indicates screen sharing
-          const recentScreenEvt = (Array.isArray(eventsData) ? eventsData : []).find(
-            (e) => e.application_name === 'ScreenCapture'
-          );
-          if (recentScreenEvt) {
-            if (recentScreenEvt.description?.includes('active')) {
-              setScreenStatus('active');
-              setSharingStudentId(recentScreenEvt.student_id);
-            } else if (recentScreenEvt.description?.includes('stopped')) {
-              setScreenStatus('stopped');
-            }
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load initial exam live data:', err);
-        if (isMounted) setLoadingInitial(false);
-      }
-    };
-
-    initExamData();
-
-    // Clean up existing WebSocket if any
-    if (wsClientRef.current) {
-      wsClientRef.current.disconnect();
-      wsClientRef.current = null;
+    if (wsRef.current) {
+      wsRef.current.disconnect();
+      wsRef.current = null;
     }
 
     if (token) {
       const client = new ExamWebSocketClient(selectedExamId, token, {
         onStatusChange: (status) => {
-          if (isMounted) {
-            setConnectionStatus(status);
-            if (status === 'connected') {
-              // Trigger request_offer to all sharing students once WebSocket reaches connected
-              screenReceiverRef.current?.requestOffers();
-            }
-          }
+          setConnectionStatus(status === 'connected' ? 'connected' : 'reconnecting');
         },
         onMessage: (msg) => {
-          if (!isMounted) return;
-
-          // 1. Live Monitoring Telemetry Event
-          if ((msg?.event === 'monitoring_event' || msg?.type === 'event' || msg?.type === 'monitoring_event') && msg?.data) {
-            const newEvent = msg.data;
-            setEvents((prev) => [newEvent, ...prev.slice(0, 199)]);
-
-            // Check if this is a screen capture telemetry status update
-            if (newEvent.application_name === 'ScreenCapture') {
-              if (newEvent.description?.includes('active')) {
-                setScreenStatus('active');
-                setSharingStudentId(newEvent.student_id);
-              } else if (newEvent.description?.includes('stopped')) {
-                setScreenStatus('stopped');
-                setScreenStream(null);
+          if (msg?.event === 'student_joined' && msg?.data) {
+            const incoming = msg.data;
+            const inId = incoming.id || incoming._id;
+            setCandidates((prev) => {
+              const exists = prev.some((c) => (c.id || c._id) === inId);
+              if (exists) {
+                return prev.map((c) => ((c.id || c._id) === inId ? { ...c, ...incoming } : c));
               }
-            }
-
-            const isScreenEvt = newEvent.application_name === 'ScreenCapture';
-            const isScreenActive = isScreenEvt && newEvent.description?.includes('active');
-            const isScreenStopped = isScreenEvt && newEvent.description?.includes('stopped');
-
-            const isCameraEvt = newEvent.application_name === 'CameraCapture';
-            const isCameraActive = isCameraEvt && newEvent.description?.includes('active');
-            const isCameraStopped = isCameraEvt && newEvent.description?.includes('stopped');
-
-            // Update student's last active state if matched
-            setStudents((prev) =>
-              prev.map((s) => {
-                const sId = s.id || s._id;
-                if (sId === newEvent.student_id || s.student_identifier === newEvent.student_id) {
+              return [incoming, ...prev];
+            });
+          } else if (msg?.event === 'device_status_updated' && msg?.data) {
+            const updated = msg.data;
+            const upId = updated.id || updated._id;
+            setCandidates((prev) =>
+              prev.map((c) => ((c.id || c._id) === upId ? { ...c, ...updated } : c))
+            );
+          } else if ((msg?.event === 'monitoring_event' || msg?.type === 'monitoring_event') && msg?.data) {
+            const ev = msg.data;
+            setEvents((prev) => [ev, ...prev.slice(0, 199)]);
+            setCandidates((prev) =>
+              prev.map((c) => {
+                const cId = c.id || c._id;
+                if (cId === ev.student_id || c.student_identifier === ev.student_id) {
                   return {
-                    ...s,
-                    lastEvent: newEvent,
+                    ...c,
                     connection_status: 'online',
-                    last_seen: newEvent.timestamp || new Date().toISOString(),
-                    isScreenSharing: isScreenActive ? true : isScreenStopped ? false : s.isScreenSharing,
-                    isCameraSharing: isCameraActive ? true : isCameraStopped ? false : s.isCameraSharing,
+                    last_seen: ev.timestamp || new Date().toISOString(),
                   };
                 }
-                return s;
+                return c;
               })
             );
+          } else if ((msg?.event === 'alert_created' || msg?.type === 'alert') && msg?.data) {
+            const incomingAlert = msg.data;
+            setAlerts((prev) => [incomingAlert, ...prev.slice(0, 199)]);
           }
-
-          // 2. Student Device Registered / Joined
-          if (msg?.event === 'student_joined' && msg?.data) {
-            const newStudent = msg.data;
-            setStudents((prev) => {
-              const exists = prev.some((s) => (s.id || s._id) === (newStudent.id || newStudent._id));
-              if (exists) {
-                return prev.map((s) => (s.id || s._id) === (newStudent.id || newStudent._id) ? { ...s, ...newStudent } : s);
-              }
-              return [...prev, newStudent];
-            });
-          }
-
-          // 3. Student Device Status Update (online / offline)
-          if (msg?.event === 'device_status_updated' && msg?.data) {
-            const updated = msg.data;
-            setStudents((prev) =>
-              prev.map((s) => ((s.id || s._id) === (updated.id || updated._id) ? { ...s, ...updated } : s))
-            );
-          }
-
-          // 4. Live Infraction Alert
-          if ((msg?.event === 'alert_created' || msg?.type === 'alert' || msg?.event === 'alert_status_updated') && msg?.data) {
-            const newAlert = msg.data;
-            setAlerts((prev) => [newAlert, ...prev.slice(0, 99)]);
-          }
-
-          // 5. Server-relayed WebRTC screen share signaling from student
-          if (msg?.event === 'webrtc_signal' && msg?.data) {
-            screenReceiverRef.current?.handleRemoteSignal(msg.data);
-          }
-        },
-        onError: (err) => {
-          console.warn('Live Monitoring WebSocket error:', err);
         },
       });
-
       client.connect();
-      wsClientRef.current = client;
+      wsRef.current = client;
     }
 
     return () => {
-      isMounted = false;
-      if (wsClientRef.current) {
-        wsClientRef.current.disconnect();
-        wsClientRef.current = null;
+      if (wsRef.current) {
+        wsRef.current.disconnect();
+        wsRef.current = null;
       }
     };
   }, [selectedExamId, token]);
 
-  const handleAcknowledgeAlert = async (alertId) => {
-    try {
-      await alertService.acknowledgeAlert(alertId);
-      setAlerts((prev) =>
-        prev.map((a) => ((a.id || a._id) === alertId ? { ...a, status: 'acknowledged' } : a))
-      );
-    } catch (err) {
-      alert(`Failed to acknowledge alert: ${err.problem?.detail || err.message}`);
-    }
-  };
-
-  const toggleFullscreenVideo = () => {
-    if (!videoContainerRef.current) return;
-    if (!document.fullscreenElement) {
-      videoContainerRef.current.requestFullscreen().catch(() => {});
-      setIsVideoFullscreen(true);
-    } else {
-      document.exitFullscreen().catch(() => {});
-      setIsVideoFullscreen(false);
-    }
-  };
-
-  const getEventBadgeClass = (type) => {
-    switch (type) {
-      case 'tab_switch':
-      case 'window_blur':
-        return 'badge badge-warning';
-      case 'fullscreen_exit':
-      case 'app_launched':
-      case 'network_disconnected':
-        return 'badge badge-danger';
-      case 'student_joined':
-      case 'window_focus':
-      case 'heartbeat':
-      case 'network_reconnected':
-        return 'badge badge-success';
-      default:
-        return 'badge badge-info';
-    }
-  };
-
-  const formatEventLabel = (type) => {
-    switch (type) {
-      case 'tab_switch': return 'Tab switched';
-      case 'fullscreen_exit': return 'Fullscreen exited';
-      case 'window_blur': return 'Window lost focus';
-      case 'window_focus': return 'Window focused';
-      case 'student_joined': return 'Student connected';
-      case 'network_disconnected': return 'Student disconnected';
-      case 'heartbeat': return 'Device keepalive';
-      case 'app_launched': return 'Application launch';
-      default: return type ? type.replace(/_/g, ' ') : 'Activity event';
-    }
-  };
-
-  // Student workstation status determination (Green: Connected, Grey: Offline, Orange: Warning, Red: Alert)
-  const getStudentStatusInfo = (student) => {
-    const sId = student.id || student._id;
-    const studentAlerts = alerts.filter(
-      (a) => a.student_id === sId || a.student_id === student.student_identifier
-    );
-    const hasUnresolvedCritical = studentAlerts.some(
-      (a) => a.status === 'unresolved' && (a.severity === 'critical' || a.severity === 'high')
-    );
-    const hasUnresolvedWarning = studentAlerts.some(
-      (a) => a.status === 'unresolved' && (a.severity === 'medium' || a.severity === 'low')
-    );
-
-    if (hasUnresolvedCritical) {
-      return { label: 'Alert', color: 'var(--danger)', dotClass: 'status-dot alert', badgeClass: 'badge badge-danger' };
-    }
-    if (hasUnresolvedWarning || (student.lastEvent?.event_type === 'tab_switch' || student.lastEvent?.event_type === 'window_blur')) {
-      return { label: 'Warning', color: 'var(--warning)', dotClass: 'status-dot warning', badgeClass: 'badge badge-warning' };
-    }
-    if (student.connection_status === 'online') {
-      return { label: 'Connected', color: 'var(--success)', dotClass: 'status-dot online', badgeClass: 'badge badge-success' };
-    }
-    return { label: 'Offline', color: '#94a3b8', dotClass: 'status-dot offline', badgeClass: 'badge badge-neutral' };
-  };
-
   const selectedExam = exams.find((e) => (e.id || e._id) === selectedExamId);
+  const onlineCount = candidates.filter((c) => c.connection_status === 'online').length;
+  const offlineCount = Math.max(0, candidates.length - onlineCount);
 
-  // Identify student currently sharing screen or selected
-  const displayStudentId = selectedStudentId || sharingStudentId;
-  const sharingStudent = students.find(
-    (s) => (s.id || s._id) === displayStudentId || s.student_identifier === displayStudentId
-  ) || students.find(
-    (s) => (s.id || s._id) === sharingStudentId || s.student_identifier === sharingStudentId
-  );
+  const getCandidateAlerts = (c) => {
+    const id = c.id || c._id;
+    return alerts.filter((a) => a.student_id === id || a.student_id === c.student_identifier);
+  };
 
-  // Compute currently focused screen and camera streams based on selected student or active feeds
-  const focusedScreen = selectedStudentId
-    ? (studentStreams[selectedStudentId] || (sharingStudent ? studentStreams[sharingStudent.student_identifier] : null))
-    : (displayStudentId ? (studentStreams[displayStudentId] || studentStreams[sharingStudent?.student_identifier]) : null) || screenStream;
-  const focusedCamera = (displayStudentId ? (cameraStreams[displayStudentId] || cameraStreams[sharingStudent?.student_identifier]) : null) || (!selectedStudentId && sharingStudentId ? cameraStreams[sharingStudentId] : null);
-  const focusedStream = focusedScreen || focusedCamera;
+  const getCandidateEvents = (c) => {
+    const id = c.id || c._id;
+    return events.filter((e) => e.student_id === id || e.student_id === c.student_identifier);
+  };
 
-  // Filter students by search term
-  const filteredStudents = students.filter((s) => {
-    if (!searchTerm) return true;
-    const term = searchTerm.toLowerCase();
-    return (
-      (s.student_name && s.student_name.toLowerCase().includes(term)) ||
-      (s.student_identifier && s.student_identifier.toLowerCase().includes(term))
-    );
-  });
+  const getLastActivity = (c) => {
+    const cEvents = getCandidateEvents(c);
+    if (cEvents.length > 0 && cEvents[0].timestamp) return formatISTTime(cEvents[0].timestamp);
+    return formatISTTime(c.last_seen || c.registered_at);
+  };
 
-  // Filter events
-  const filteredEvents = events.filter((ev) => {
-    if (eventFilter === 'all') return true;
-    return ev.event_type === eventFilter;
-  });
+  const handleCopyCode = () => {
+    if (!selectedExam?.exam_code) return;
+    navigator.clipboard?.writeText(selectedExam.exam_code).catch(() => {});
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 1800);
+  };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Exam Info Card — Clean Mobile-First Supervision Header */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {/* Page Title */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div>
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#17243A', margin: 0 }}>
+            Candidate Monitoring
+          </h1>
+          <p style={{ fontSize: '0.84rem', color: '#64748B', margin: '0.15rem 0 0' }}>
+            Real-time candidate participation, connection status, and IST alert log.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => fetchMonitoringData(selectedExamId)}
+          className="touch-btn"
+          style={{ padding: '0 0.9rem', border: '1px solid #DCEBFF', background: '#FFFFFF', color: '#0B3268' }}
+        >
+          <RefreshCw size={15} />
+          <span>Refresh</span>
+        </button>
+      </div>
+
+      {/* Top Controls Bar */}
       <div
-        className="card"
         style={{
+          background: '#FFFFFF',
+          border: '1px solid #DCEBFF',
+          borderRadius: '14px',
           padding: '1rem',
           display: 'flex',
           flexDirection: 'column',
           gap: '0.85rem',
-          background: '#FFFFFF',
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <label htmlFor="exam_select" style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Active Examination
-            </label>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 600, color: connectionStatus === 'connected' ? '#166534' : '#991B1B' }}>
-              <span className={`status-dot ${connectionStatus === 'connected' ? 'online' : 'offline'}`} />
-              <span>{connectionStatus === 'connected' ? 'Live' : connectionStatus === 'connecting' ? 'Connecting' : 'Offline'}</span>
-              <span style={{ color: '#64748B', marginLeft: '0.25rem' }}>
-                &bull; {students.filter((s) => s.connection_status === 'online').length}/{students.length} Online
-              </span>
-            </div>
-          </div>
-
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem' }}>
           <select
-            id="exam_select"
+            aria-label="Select examination"
             value={selectedExamId}
             onChange={(e) => setSearchParams({ exam_id: e.target.value })}
             className="form-control touch-select"
-            style={{ fontWeight: 600, fontSize: '0.92rem' }}
+            style={{ flex: '1 1 240px', fontWeight: 600 }}
           >
             {exams.length === 0 && <option value="">No examinations available</option>}
-            {exams.map((exam) => {
-              const id = exam.id || exam._id;
-              return (
-                <option key={id} value={id}>
-                  {exam.title} ({exam.status?.toUpperCase()})
-                </option>
-              );
-            })}
+            {exams.map((ex) => (
+              <option key={ex.id || ex._id} value={ex.id || ex._id}>
+                {ex.title} {ex.exam_code ? `(${ex.exam_code})` : ''}
+              </option>
+            ))}
           </select>
 
-          {selectedExam && (
-            <div style={{ fontSize: '0.8rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-              {(selectedExam.track === 'engineering' || selectedExam.track === 'govt') && (
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    padding: '0.12rem 0.5rem',
-                    borderRadius: '9999px',
-                    background: selectedExam.track === 'engineering' ? '#E0F2FE' : '#FEF3C7',
-                    border: `1px solid ${selectedExam.track === 'engineering' ? '#BAE6FD' : '#FDE68A'}`,
-                    color: selectedExam.track === 'engineering' ? '#0369A1' : '#92400E',
-                  }}
-                >
-                  {selectedExam.track === 'engineering' ? 'GATE' : 'Govt PYQ'}
-                </span>
-              )}
-              <span>
-                {selectedExam.subject || 'General'}
-                {selectedExam.topic ? ` • ${selectedExam.topic}` : ''}
-              </span>
-            </div>
+          {selectedExam?.exam_code && (
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              className="touch-btn"
+              style={{
+                padding: '0 0.85rem',
+                background: '#DCEBFF',
+                color: '#0B3268',
+                fontFamily: "'JetBrains Mono', monospace",
+                fontWeight: 700,
+              }}
+            >
+              {copiedCode ? <Check size={14} color="#15803D" /> : <Copy size={14} />}
+              <span>{selectedExam.exam_code}</span>
+            </button>
           )}
-        </div>
 
-        {/* Full-Width 5-Letter Code Highlight Strip */}
-        {selectedExam?.exam_code && (
-          <div
+          <span
             style={{
-              width: '100%',
-              display: 'flex',
+              minHeight: '36px',
+              padding: '0 0.75rem',
+              borderRadius: '9999px',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              display: 'inline-flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.5rem',
-              padding: '0.65rem 1rem',
-              borderRadius: '10px',
-              background: '#F0F9FF',
-              border: '1px solid #BAE6FD',
+              gap: '0.4rem',
+              background: connectionStatus === 'connected' ? '#ECFDF5' : '#FFFBEB',
+              color: connectionStatus === 'connected' ? '#15803D' : '#B45309',
+              border: `1px solid ${connectionStatus === 'connected' ? '#BBF7D0' : '#FDE68A'}`,
             }}
           >
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0369A1' }}>
-              Join Code
-            </span>
             <span
               style={{
-                fontFamily: "'JetBrains Mono', monospace",
-                fontWeight: 800,
-                fontSize: '1.25rem',
-                letterSpacing: '0.2em',
-                color: '#0284C7',
+                width: '8px',
+                height: '8px',
+                borderRadius: '9999px',
+                background: connectionStatus === 'connected' ? '#15803D' : '#B45309',
               }}
-            >
-              {selectedExam.exam_code}
-            </span>
-            <button
-              type="button"
-              onClick={() => handleCopyJoinLink(selectedExam.exam_code)}
+            />
+            {connectionStatus === 'connected' ? 'Connected' : 'Reconnecting'}
+          </span>
+        </div>
+
+        {/* Summary Pills */}
+        <div className="overview-kpi-grid">
+          {[
+            { label: 'Total', value: candidates.length, bg: '#F2F7FF', color: '#0B3268' },
+            { label: 'Online', value: onlineCount, bg: '#ECFDF5', color: '#15803D' },
+            { label: 'Offline', value: offlineCount, bg: '#FEF2F2', color: '#B91C1C' },
+            { label: 'Alerts', value: alerts.length, bg: '#FFFBEB', color: '#B45309' },
+          ].map((pill) => (
+            <div
+              key={pill.label}
               style={{
-                fontSize: '0.74rem',
-                fontWeight: 600,
-                color: '#0369A1',
-                display: 'inline-flex',
+                background: pill.bg,
+                border: '1px solid #DCEBFF',
+                borderRadius: '10px',
+                padding: '0.6rem 0.85rem',
+                display: 'flex',
                 alignItems: 'center',
-                gap: '0.25rem',
-                whiteSpace: 'nowrap',
+                justifyContent: 'space-between',
               }}
             >
-              {copiedLink ? <Check size={13} color="#16A34A" /> : <Link2 size={13} />}
-              <span>{copiedLink ? 'Link Copied' : 'Copy Link'}</span>
-            </button>
-          </div>
-        )}
-
-        {/* Symmetrical 2-Column Action Row: Copy Code | End Exam */}
-        {selectedExam && (
-          <div className="supervision-action-grid">
-            <button
-              type="button"
-              onClick={() => handleCopyCode(selectedExam.exam_code)}
-              className="btn btn-secondary touch-btn"
-              style={{ width: '100%' }}
-            >
-              {copiedCode ? <Check size={15} color="#16A34A" /> : <Copy size={15} />}
-              <span>{copiedCode ? 'Copied!' : 'Copy Code'}</span>
-            </button>
-
-            <button
-              type="button"
-              className="btn touch-btn"
-              disabled={statusUpdating}
-              onClick={handleToggleExamStatus}
-              style={{
-                width: '100%',
-                background: selectedExam.status === 'active' ? '#FEE2E2' : '#DCFCE7',
-                color: selectedExam.status === 'active' ? '#991B1B' : '#166534',
-                border: `1px solid ${selectedExam.status === 'active' ? '#FECACA' : '#BBF7D0'}`,
-                fontWeight: 600,
-              }}
-            >
-              {selectedExam.status === 'active' ? <Square size={14} /> : <Play size={14} />}
-              <span>{selectedExam.status === 'active' ? 'End Exam' : 'Reopen Exam'}</span>
-            </button>
-          </div>
-        )}
+              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748B' }}>{pill.label}</span>
+              <span style={{ fontSize: '1.05rem', fontWeight: 700, color: pill.color }}>{pill.value}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
-      {/* Equal-Width Segmented Control Tabs */}
-      <div className="segmented-tabs" role="tablist">
-        {[
-          { id: 'live', label: `Live (${students.length})`, icon: Users },
-          { id: 'alerts', label: `Alerts (${alerts.length})`, icon: AlertTriangle },
-          { id: 'results', label: 'Results & CSV', icon: BarChart2 },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
-              className="segmented-tab-btn"
-              style={{
-                background: isActive ? '#FFFFFF' : 'transparent',
-                color: isActive ? '#0369A1' : '#475569',
-                boxShadow: isActive ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
-              }}
-            >
-              <Icon size={14} style={{ flexShrink: 0 }} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      {(focusedScreen || focusedCamera) && (
+      {/* Candidate List */}
+      {loading ? (
+        <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '14px', padding: '2.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.88rem' }}>
+          Loading candidate status...
+        </div>
+      ) : candidates.length === 0 ? (
         <div
-          ref={videoContainerRef}
-          className="card"
           style={{
-            padding: '1.25rem',
-            border: '2px solid var(--primary)',
-            background: '#ffffff',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.75rem',
+            background: '#FFFFFF',
+            border: '1px solid #DCEBFF',
+            borderRadius: '14px',
+            padding: '2.5rem 1rem',
+            textAlign: 'center',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <div
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '6px',
-                  background: 'var(--primary-light)',
-                  color: 'var(--primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Video size={18} />
-              </div>
-              <div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                  Live Candidate Supervision Feeds
-                </h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  Presenter: <strong>{sharingStudent?.student_name || 'Examinee'}</strong> ({sharingStudent?.student_identifier || displayStudentId || 'Verified'}) &bull; Real-Time WebRTC Feeds
-                </span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span className="badge badge-success">
-                <CheckCircle2 size={12} /> Active Feeds
-              </span>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={toggleFullscreenVideo}
-                title="Expand Screen Fullscreen"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-              >
-                {isVideoFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                <span>{isVideoFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
-              </button>
-            </div>
-          </div>
-
-          <div
-            style={{
-              width: '100%',
-              minHeight: '380px',
-              borderRadius: '8px',
-              overflow: 'hidden',
-              background: '#0f172a',
-              display: 'grid',
-              gridTemplateColumns: (focusedScreen && focusedCamera) ? '2fr 1fr' : '1fr',
-              gap: '6px',
-              padding: '6px',
-            }}
-          >
-            {focusedScreen && (
-              <div
-                style={{
-                  position: 'relative',
-                  width: '100%',
-                  height: '100%',
-                  minHeight: '340px',
-                  background: '#000000',
-                  borderRadius: '6px',
-                  overflow: 'hidden',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <WorkstationTileVideo stream={focusedScreen} />
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '8px',
-                    left: '8px',
-                    padding: '0.2rem 0.5rem',
-                    borderRadius: '4px',
-                    background: 'rgba(46, 125, 50, 0.9)',
-                    color: '#ffffff',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                  }}
-                >
-                  <span className="status-dot online" style={{ width: '6px', height: '6px' }} />
-                  Candidate Screen
-                </div>
-              </div>
-            )}
-
-            {focusedCamera && (
-              <div
-                style={{
-                  position: 'relative',
-                  width: '100%',
-                  height: '100%',
-                  minHeight: '340px',
-                  background: '#000000',
-                  borderRadius: '6px',
-                  overflow: 'hidden',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <WorkstationTileVideo stream={focusedCamera} />
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '8px',
-                    left: '8px',
-                    padding: '0.2rem 0.5rem',
-                    borderRadius: '4px',
-                    background: 'rgba(30, 64, 175, 0.9)',
-                    color: '#ffffff',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                  }}
-                >
-                  <Video size={12} />
-                  Candidate Webcam
-                </div>
-              </div>
-            )}
-          </div>
+          <Users size={36} color="#0B3268" style={{ opacity: 0.35, marginBottom: '0.6rem' }} />
+          <p style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: '#17243A' }}>
+            No candidates are currently participating.
+          </p>
         </div>
-      )}
-
-      {/* Clean Supervision Tabs (Legacy replaced above) */}
-
-      {/* Results & Export CSV Tab */}
-      {activeTab === 'results' && (
-        <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0F172A', margin: 0 }}>
-                Student Results
-              </h2>
-              <span style={{ fontSize: '0.8rem', color: '#64748B' }}>
-                {examResults ? `${examResults.total_students} submissions • Avg score: ${examResults.average_score}%` : 'Scores and submission timestamps in IST'}
-              </span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={fetchResults}>
-                <RefreshCw size={14} />
-                <span>Refresh</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={handleExportCsv}
-                disabled={!examResults?.results?.length}
-                style={{ background: '#0284C7', borderColor: '#0284C7' }}
-              >
-                <Download size={14} />
-                <span>Export CSV</span>
-              </button>
-            </div>
-          </div>
-
-          {resultsLoading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '2.5rem' }}>
-              <div className="loading-spinner" />
-            </div>
-          ) : !examResults?.results?.length ? (
-            <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: '#64748B', fontSize: '0.88rem' }}>
-              No student submissions recorded yet for this examination.
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                <thead>
-                  <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left' }}>
-                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Student</th>
-                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>USN / Roll</th>
-                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Attempted</th>
-                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Correct</th>
-                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Score</th>
-                    <th style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#475569' }}>Submitted (IST)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {examResults.results.map((r) => (
-                    <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: '#0F172A' }}>{r.student_name}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontFamily: "'JetBrains Mono', monospace", fontSize: '0.8rem', color: '#475569' }}>{r.usn}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', color: '#475569' }}>{r.attempted_count} / {r.total_questions}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', color: '#166534', fontWeight: 600 }}>{r.correct_count}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700, color: '#0369A1' }}>{r.score_percentage}%</td>
-                      <td style={{ padding: '0.65rem 0.75rem', color: '#64748B', whiteSpace: 'nowrap' }}>{formatIST(r.submitted_at)}</td>
+      ) : (
+        <>
+          {/* Desktop Clean Table */}
+          <div className="desktop-table-wrap">
+            <table className="clean-table">
+              <thead>
+                <tr>
+                  <th>Candidate Name</th>
+                  <th>USN</th>
+                  <th>Examination</th>
+                  <th>Status</th>
+                  <th>Last Activity</th>
+                  <th>Alert Information</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {candidates.map((c) => {
+                  const id = c.id || c._id;
+                  const online = c.connection_status === 'online';
+                  const cAlerts = getCandidateAlerts(c);
+                  const latestAlert = cAlerts[0];
+                  return (
+                    <tr key={id}>
+                      <td style={{ fontWeight: 600, color: '#17243A' }}>{c.student_name}</td>
+                      <td>
+                        <code style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.8rem', color: '#0B3268' }}>
+                          {c.student_identifier}
+                        </code>
+                      </td>
+                      <td style={{ fontSize: '0.82rem', color: '#64748B' }}>{selectedExam?.title || '—'}</td>
+                      <td>
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            padding: '0.18rem 0.6rem',
+                            borderRadius: '9999px',
+                            background: online ? '#ECFDF5' : '#FEF2F2',
+                            color: online ? '#15803D' : '#B91C1C',
+                          }}
+                        >
+                          {online ? 'Online' : 'Offline'}
+                        </span>
+                      </td>
+                      <td style={{ fontSize: '0.8rem', color: '#64748B', whiteSpace: 'nowrap' }}>
+                        {getLastActivity(c)}
+                      </td>
+                      <td>
+                        {cAlerts.length === 0 ? (
+                          <span style={{ fontSize: '0.76rem', color: '#15803D', fontWeight: 500 }}>No alerts</span>
+                        ) : (
+                          <span style={{ fontSize: '0.74rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: '9999px', background: '#FFFBEB', color: '#B45309' }}>
+                            {cAlerts.length} &bull; {latestAlert?.alert_type || 'Alert'}
+                          </span>
+                        )}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCandidate(c)}
+                          className="touch-btn"
+                          style={{
+                            minHeight: '36px',
+                            padding: '0 0.75rem',
+                            borderRadius: '8px',
+                            border: '1px solid #0B3268',
+                            background: '#FFFFFF',
+                            color: '#0B3268',
+                            fontSize: '0.8rem',
+                          }}
+                        >
+                          <Eye size={14} /> View Details
+                        </button>
+                      </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-      {/* Main Classroom Layout: Student Workstations Grid (Left) + Live Monitoring Panel (Right) */}
-      <div className="monitoring-split-grid" style={{ display: activeTab === 'results' ? 'none' : undefined }}>
-        {/* Left Area: Digital Examination Classroom Grid */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div className="card" style={{ padding: '1.25rem' }}>
-            {/* Classroom Header & Search Filter */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              <div>
-                <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                  Classroom Workstations ({students.length})
-                </h2>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                  Google Meet inspired supervision tiles for each candidate
-                </span>
-              </div>
+          {/* Mobile Stacked Cards */}
+          <div className="mobile-cards-wrap">
+            {candidates.map((c) => {
+              const id = c.id || c._id;
+              const online = c.connection_status === 'online';
+              const cAlerts = getCandidateAlerts(c);
+              return (
+                <div
+                  key={id}
+                  style={{
+                    background: '#FFFFFF',
+                    border: '1px solid #DCEBFF',
+                    borderRadius: '12px',
+                    padding: '0.9rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#17243A' }}>{c.student_name}</div>
+                      <div style={{ fontSize: '0.76rem', color: '#0B3268', fontFamily: "'JetBrains Mono', monospace" }}>
+                        {c.student_identifier}
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 600,
+                        padding: '0.16rem 0.55rem',
+                        borderRadius: '9999px',
+                        background: online ? '#ECFDF5' : '#FEF2F2',
+                        color: online ? '#15803D' : '#B91C1C',
+                      }}
+                    >
+                      {online ? 'Online' : 'Offline'}
+                    </span>
+                  </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type="text"
-                    placeholder="Search candidate / USN..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="form-control"
-                    style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem', paddingLeft: '1.8rem', width: '200px' }}
-                  />
-                  <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '0.6rem', top: '50%', transform: 'translateY(-50%)' }} />
-                </div>
+                  <div style={{ fontSize: '0.78rem', color: '#64748B', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <Clock size={13} /> Last activity: {getLastActivity(c)}
+                  </div>
 
-                {selectedStudentId && (
+                  <div style={{ fontSize: '0.78rem', color: cAlerts.length > 0 ? '#B45309' : '#15803D', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <AlertTriangle size={13} />
+                    {cAlerts.length === 0 ? 'No alerts recorded' : `${cAlerts.length} alert(s) logged`}
+                  </div>
+
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setSelectedStudentId(null)}
-                    style={{ fontSize: '0.75rem' }}
+                    onClick={() => setSelectedCandidate(c)}
+                    className="touch-btn"
+                    style={{ width: '100%', background: '#0B3268', color: '#FFFFFF', fontSize: '0.84rem' }}
                   >
-                    Clear Filter
+                    View Details
                   </button>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Candidate Detail Modal */}
+      <Modal
+        isOpen={Boolean(selectedCandidate)}
+        onClose={() => setSelectedCandidate(null)}
+        title="Candidate Monitoring Details"
+        maxWidth="560px"
+      >
+        {selectedCandidate && (() => {
+          const cAlerts = getCandidateAlerts(selectedCandidate);
+          const cEvents = getCandidateEvents(selectedCandidate);
+          const online = selectedCandidate.connection_status === 'online';
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div
+                style={{
+                  background: '#F2F7FF',
+                  border: '1px solid #DCEBFF',
+                  borderRadius: '10px',
+                  padding: '0.85rem',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '1rem', fontWeight: 700, color: '#17243A' }}>
+                    {selectedCandidate.student_name}
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#0B3268', fontFamily: "'JetBrains Mono', monospace" }}>
+                    {selectedCandidate.student_identifier} &bull; {selectedCandidate.device_name || 'Client Device'}
+                  </div>
+                </div>
+                <span
+                  style={{
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    padding: '0.2rem 0.6rem',
+                    borderRadius: '9999px',
+                    background: online ? '#ECFDF5' : '#FEF2F2',
+                    color: online ? '#15803D' : '#B91C1C',
+                  }}
+                >
+                  {online ? 'Online' : 'Offline'}
+                </span>
+              </div>
+
+              <div>
+                <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0B3268', margin: '0 0 0.5rem' }}>
+                  Alerts ({cAlerts.length})
+                </h3>
+                {cAlerts.length === 0 ? (
+                  <p style={{ fontSize: '0.82rem', color: '#64748B', margin: 0 }}>
+                    No integrity alerts recorded for this candidate.
+                  </p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: '200px', overflowY: 'auto' }}>
+                    {cAlerts.map((a) => (
+                      <div key={a.id || a._id} style={{ padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #FDE68A', background: '#FFFBEB', fontSize: '0.8rem' }}>
+                        <div style={{ fontWeight: 600, color: '#B45309' }}>{a.alert_type}</div>
+                        <div style={{ color: '#17243A' }}>{a.message}</div>
+                        <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '0.15rem' }}>{formatISTDateTime(a.timestamp)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0B3268', margin: '0 0 0.5rem' }}>
+                  Activity Log ({cEvents.length})
+                </h3>
+                {cEvents.length === 0 ? (
+                  <p style={{ fontSize: '0.82rem', color: '#64748B', margin: 0 }}>
+                    No telemetry events logged yet.
+                  </p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '180px', overflowY: 'auto' }}>
+                    {cEvents.slice(0, 20).map((ev, idx) => (
+                      <div key={ev.id || ev._id || idx} style={{ padding: '0.5rem 0.7rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.78rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                        <span style={{ color: '#17243A' }}>{ev.description || ev.event_type}</span>
+                        <span style={{ color: '#64748B', whiteSpace: 'nowrap' }}>{formatISTTime(ev.timestamp)}</span>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>
-
-            {loadingInitial ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '3.5rem' }}>
-                <div className="loading-spinner" />
-              </div>
-            ) : filteredStudents.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '3.5rem 1.5rem', color: 'var(--text-muted)' }}>
-                <Users size={44} style={{ opacity: 0.3, marginBottom: '0.75rem' }} />
-                <p style={{ fontWeight: 600, color: 'var(--text-main)' }}>No examinees connected yet</p>
-                <span style={{ fontSize: '0.8rem' }}>
-                  Candidates will appear in the classroom grid once they join using the student portal.
-                </span>
-              </div>
-            ) : (
-              /* The Responsive Classroom Workstation Grid */
-              <div className="classroom-grid">
-                {filteredStudents.map((student) => {
-                  const sId = student.id || student._id;
-                  const isSelected = selectedStudentId === sId;
-                  const statusInfo = getStudentStatusInfo(student);
-                  const thisScreen = studentStreams[sId] || studentStreams[student.student_identifier] || ((sharingStudentId === sId || sharingStudentId === student.student_identifier) ? screenStream : null);
-                  const thisCamera = cameraStreams[sId] || cameraStreams[student.student_identifier];
-                  const hasScreen = Boolean(thisScreen);
-                  const hasCamera = Boolean(thisCamera);
-                  const isScreenSharing = hasScreen || Boolean(student.isScreenSharing);
-                  const isCameraSharing = hasCamera || Boolean(student.isCameraSharing);
-                  const isSharing = isScreenSharing || isCameraSharing;
-
-                  return (
-                    <div
-                      key={sId}
-                      className={`workstation-card ${isSelected ? 'active-selected' : ''}`}
-                      onClick={() => setSelectedStudentId(isSelected ? null : sId)}
-                      style={{
-                        cursor: 'pointer',
-                        border: !isSelected
-                          ? statusInfo.label === 'Alert'
-                            ? '2px solid #DC2626'
-                            : statusInfo.label === 'Warning'
-                            ? '2px solid #D97706'
-                            : undefined
-                          : undefined,
-                      }}
-                    >
-                      {/* Top Workstation Display Tile (Google Meet 16:9 Tile) */}
-                      <div className="workstation-preview-box">
-                        {hasScreen && hasCamera ? (
-                          <div style={{ width: '100%', height: '100%', flex: 1, minHeight: 0, position: 'relative' }}>
-                            <WorkstationTileVideo stream={thisScreen} />
-
-                            {/* Live Screen Badge Top-Left */}
-                            <div
-                              style={{
-                                position: 'absolute',
-                                top: '8px',
-                                left: '8px',
-                                padding: '0.15rem 0.5rem',
-                                borderRadius: '4px',
-                                background: 'rgba(21, 128, 61, 0.9)',
-                                color: '#ffffff',
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                zIndex: 2,
-                              }}
-                            >
-                              <span className="status-dot online" style={{ width: '6px', height: '6px' }} />
-                              Live Screen
-                            </div>
-
-                            {/* Corner PiP Live Camera Bottom-Right */}
-                            <div
-                              style={{
-                                position: 'absolute',
-                                bottom: '8px',
-                                right: '8px',
-                                width: '78px',
-                                height: '50px',
-                                borderRadius: '5px',
-                                overflow: 'hidden',
-                                border: '1.5px solid #ffffff',
-                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.5)',
-                                background: '#000000',
-                                zIndex: 3,
-                              }}
-                            >
-                              <WorkstationTileVideo stream={thisCamera} />
-                              <span
-                                style={{
-                                  position: 'absolute',
-                                  top: '2px',
-                                  left: '2px',
-                                  fontSize: '0.55rem',
-                                  fontWeight: 700,
-                                  background: 'rgba(0, 0, 0, 0.75)',
-                                  color: '#ffffff',
-                                  padding: '0.05rem 0.25rem',
-                                  borderRadius: '3px',
-                                }}
-                              >
-                                Cam
-                              </span>
-                            </div>
-                          </div>
-                        ) : hasCamera && !hasScreen ? (
-                          <div style={{ width: '100%', height: '100%', flex: 1, minHeight: 0, position: 'relative' }}>
-                            <WorkstationTileVideo stream={thisCamera} />
-
-                            <div
-                              style={{
-                                position: 'absolute',
-                                top: '8px',
-                                right: '8px',
-                                padding: '0.15rem 0.5rem',
-                                borderRadius: '4px',
-                                background: 'rgba(21, 128, 61, 0.9)',
-                                color: '#ffffff',
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                zIndex: 2,
-                              }}
-                            >
-                              <Video size={10} />
-                              Camera Live
-                            </div>
-
-                            <div
-                              style={{
-                                position: 'absolute',
-                                top: '8px',
-                                left: '8px',
-                                padding: '0.12rem 0.45rem',
-                                borderRadius: '4px',
-                                background: 'rgba(15, 23, 42, 0.72)',
-                                color: '#cbd5e1',
-                                fontSize: '0.62rem',
-                                zIndex: 2,
-                              }}
-                            >
-                              Screen Not Shared
-                            </div>
-                          </div>
-                        ) : hasScreen && !hasCamera ? (
-                          <div style={{ width: '100%', height: '100%', flex: 1, minHeight: 0, position: 'relative' }}>
-                            <WorkstationTileVideo stream={thisScreen} />
-
-                            <div
-                              style={{
-                                position: 'absolute',
-                                top: '8px',
-                                right: '8px',
-                                padding: '0.15rem 0.5rem',
-                                borderRadius: '4px',
-                                background: 'rgba(21, 128, 61, 0.9)',
-                                color: '#ffffff',
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                zIndex: 2,
-                              }}
-                            >
-                              <span className="status-dot online" style={{ width: '6px', height: '6px' }} />
-                              Live Screen
-                            </div>
-                          </div>
-                        ) : (
-                          /* Genuine "Not Shared" Display on Dark-Slate Meet Frame */
-                          <div
-                            style={{
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '0.35rem',
-                              color: '#CBD5E1',
-                              padding: '1rem',
-                              textAlign: 'center',
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: '38px',
-                                height: '38px',
-                                borderRadius: '50%',
-                                background: 'rgba(15, 118, 110, 0.25)',
-                                border: '1px solid rgba(153, 246, 228, 0.35)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: '#99F6E4',
-                              }}
-                            >
-                              <Laptop size={19} />
-                            </div>
-                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#F8FAFC' }}>
-                              Not Shared
-                            </span>
-                            <span style={{ fontSize: '0.7rem', color: '#94A3B8' }}>
-                              No active screen or camera
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Translucent Bottom-Left Meet Name & USN Pill */}
-                        <div className="workstation-name-pill">
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {student.student_name} &middot; {student.student_identifier}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Workstation Info & Metadata */}
-                      <div className="workstation-info">
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-                            <div
-                              style={{
-                                width: '28px',
-                                height: '28px',
-                                borderRadius: '50%',
-                                background: 'var(--primary-light)',
-                                color: 'var(--primary)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                flexShrink: 0,
-                              }}
-                            >
-                              {student.student_name ? student.student_name.charAt(0).toUpperCase() : 'S'}
-                            </div>
-                            <span
-                              style={{
-                                fontWeight: 700,
-                                fontSize: '0.875rem',
-                                color: 'var(--text-main)',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {student.student_name}
-                            </span>
-                          </div>
-
-                          <span className={statusInfo.badgeClass}>
-                            <span className={statusInfo.dotClass} />
-                            {statusInfo.label}
-                          </span>
-                        </div>
-
-                        {/* Student ID / USN */}
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                          USN: <strong style={{ color: 'var(--text-main)' }}>{student.student_identifier}</strong>
-                        </div>
-
-                        {/* Device / Browser Info */}
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <Laptop size={12} color="var(--primary)" />
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {student.device_name || 'Standard Candidate Workstation'}
-                          </span>
-                        </div>
-
-                        {/* Monitoring Status & Screen Status */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.72rem', marginTop: '0.2rem', paddingTop: '0.35rem', borderTop: '1px solid var(--border-subtle)' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--text-muted)' }}>
-                            <ShieldCheck size={13} color="var(--primary)" />
-                            <span>Proctored</span>
-                          </span>
-
-                          <span style={{ fontWeight: 600, color: isSharing ? 'var(--success)' : 'var(--text-muted)' }}>
-                            {isScreenSharing && isCameraSharing
-                              ? 'Screen + Cam'
-                              : isScreenSharing
-                              ? 'Screen Active'
-                              : isCameraSharing
-                              ? 'Camera Active'
-                              : 'Not Shared'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Area: Clean Live Monitoring Activity Panel (Rule E Requirement) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Live Telemetry Feed Card */}
-          <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', minHeight: '520px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Activity size={18} color="var(--primary)" />
-                <div>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                    Live Activity Panel
-                  </h3>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    Actual telemetry received from candidates
-                  </span>
-                </div>
-              </div>
-
-              {/* Event Filter Dropdown */}
-              <select
-                value={eventFilter}
-                onChange={(e) => setEventFilter(e.target.value)}
-                className="form-control"
-                style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem', width: 'auto' }}
-              >
-                <option value="all">All Events</option>
-                <option value="tab_switch">Tab Switch</option>
-                <option value="fullscreen_exit">Fullscreen Exit</option>
-                <option value="student_joined">Student Connected</option>
-                <option value="window_blur">Window Blur</option>
-                <option value="heartbeat">Heartbeat</option>
-              </select>
-            </div>
-
-            {/* Event List Container */}
-            <div
-              style={{
-                flex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.5rem',
-                overflowY: 'auto',
-                maxHeight: '440px',
-                paddingRight: '0.2rem',
-              }}
-            >
-              {filteredEvents.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
-                  <Activity size={36} style={{ opacity: 0.3, marginBottom: '0.5rem' }} />
-                  <p style={{ fontSize: '0.85rem' }}>No monitoring events recorded yet.</p>
-                  <span style={{ fontSize: '0.75rem' }}>
-                    Telemetry streams automatically when students interact with the exam.
-                  </span>
-                </div>
-              ) : (
-                filteredEvents.slice(0, 50).map((ev, index) => {
-                  const eventId = ev.id || ev._id || index;
-                  const student = students.find((s) => (s.id || s._id) === ev.student_id || s.student_identifier === ev.student_id);
-                  const studentName = student ? student.student_name : `Student (${ev.student_id?.slice(-6) || 'Candidate'})`;
-
-                  return (
-                    <div
-                      key={eventId}
-                      style={{
-                        padding: '0.65rem 0.85rem',
-                        borderRadius: '6px',
-                        background: 'var(--bg-page)',
-                        border: '1px solid var(--border-color)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.5rem',
-                      }}
-                    >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <span className={getEventBadgeClass(ev.event_type)}>
-                            {formatEventLabel(ev.event_type)}
-                          </span>
-                          <span style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-main)' }}>
-                            {studentName}
-                          </span>
-                        </div>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {ev.description || ev.application_name || 'Telemetry signal received'}
-                        </span>
-                      </div>
-
-                      <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block' }}>
-                          {formatIST(ev.timestamp)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          {/* Active Infractions Panel */}
-          <div className="card" style={{ padding: '1.25rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <AlertTriangle size={16} color="var(--danger)" />
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                  Active Infractions ({alerts.length})
-                </h3>
-              </div>
-              <Link
-                to="/teacher/alerts"
-                style={{ fontSize: '0.75rem', color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}
-              >
-                Manage &rarr;
-              </Link>
-            </div>
-
-            {alerts.length === 0 ? (
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center', padding: '1rem 0' }}>
-                No active infractions detected. Integrity is clear.
-              </p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: '220px', overflowY: 'auto' }}>
-                {alerts.slice(0, 15).map((alert) => {
-                  const alertId = alert.id || alert._id;
-                  return (
-                    <div
-                      key={alertId}
-                      style={{
-                        padding: '0.65rem 0.75rem',
-                        borderRadius: '6px',
-                        background: '#ffffff',
-                        borderLeft: `4px solid ${
-                          alert.severity === 'critical' || alert.severity === 'high' ? 'var(--danger)' : 'var(--warning)'
-                        }`,
-                        borderTop: '1px solid var(--border-color)',
-                        borderRight: '1px solid var(--border-color)',
-                        borderBottom: '1px solid var(--border-color)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.5rem',
-                      }}
-                    >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <StatusBadge status={alert.severity} type="severity" />
-                          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)' }}>
-                            {alert.alert_type}
-                          </span>
-                        </div>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                          {alert.message}
-                        </span>
-                      </div>
-
-                      {alert.status === 'unresolved' && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => handleAcknowledgeAlert(alertId)}
-                          style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}
-                        >
-                          Ack
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+          );
+        })()}
+      </Modal>
     </div>
   );
 };

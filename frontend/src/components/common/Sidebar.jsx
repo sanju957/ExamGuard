@@ -3,7 +3,6 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   BookOpen,
-  Video,
   Users,
   AlertTriangle,
   BarChart2,
@@ -14,24 +13,13 @@ import {
   PanelLeftOpen,
 } from 'lucide-react';
 
-const NAV_GROUPS = [
-  {
-    heading: 'WORKSPACE',
-    items: [
-      { label: 'Overview', path: '/teacher/dashboard', icon: LayoutDashboard },
-      { label: 'Examinations', path: '/teacher/exams', icon: BookOpen },
-      { label: 'Live Monitoring', path: '/teacher/monitoring', icon: Video },
-      { label: 'Students', path: '/teacher/students', icon: Users },
-    ],
-  },
-  {
-    heading: 'MANAGEMENT',
-    items: [
-      { label: 'Alerts & Infractions', path: '/teacher/alerts', icon: AlertTriangle },
-      { label: 'Reports', path: '/teacher/reports', icon: BarChart2 },
-      { label: 'Settings', path: '/teacher/settings', icon: Settings },
-    ],
-  },
+const NAV_ITEMS = [
+  { label: 'Dashboard', path: '/teacher/dashboard', icon: LayoutDashboard },
+  { label: 'Examinations', path: '/teacher/exams', icon: BookOpen },
+  { label: 'Candidate Monitoring', path: '/teacher/monitoring', icon: Users },
+  { label: 'Alerts', path: '/teacher/alerts', icon: AlertTriangle },
+  { label: 'Results', path: '/teacher/reports', icon: BarChart2 },
+  { label: 'Settings', path: '/teacher/settings', icon: Settings },
 ];
 
 export const Sidebar = ({
@@ -51,24 +39,24 @@ export const Sidebar = ({
       )}
 
       <aside
-        className={`sidebar ${mobileOpen ? 'mobile-open' : ''} ${collapsed ? 'sidebar-collapsed' : ''}`}
+        className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}
         style={{
           width: collapsed ? '72px' : '240px',
           minWidth: collapsed ? '72px' : '240px',
           background: '#FFFFFF',
-          borderRight: '1px solid #E1E8F0',
+          borderRight: '1px solid #DCEBFF',
           padding: collapsed ? '1rem 0.5rem' : '1rem 0.75rem',
           transition: 'width 0.18s ease, min-width 0.18s ease, transform 0.22s ease',
         }}
       >
-        {/* Brand Row */}
+        {/* Brand */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: collapsed ? 'center' : 'space-between',
             padding: collapsed ? '0 0 0.85rem' : '0 0.5rem 0.85rem',
-            borderBottom: '1px solid #EDF2F7',
+            borderBottom: '1px solid #DCEBFF',
             marginBottom: '0.85rem',
             minHeight: '44px',
           }}
@@ -79,7 +67,7 @@ export const Sidebar = ({
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                background: '#3478B9',
+                background: '#0B3268',
                 color: '#FFFFFF',
                 display: 'flex',
                 alignItems: 'center',
@@ -90,15 +78,7 @@ export const Sidebar = ({
               <ShieldCheck size={18} strokeWidth={1.9} />
             </div>
             {!collapsed && (
-              <span
-                style={{
-                  fontWeight: 700,
-                  fontSize: '1rem',
-                  color: '#1C2B40',
-                  letterSpacing: '-0.015em',
-                  whiteSpace: 'nowrap',
-                }}
-              >
+              <span style={{ fontWeight: 700, fontSize: '1.02rem', color: '#0B3268', whiteSpace: 'nowrap' }}>
                 ExamGuard
               </span>
             )}
@@ -113,76 +93,51 @@ export const Sidebar = ({
               width: '36px',
               height: '36px',
               borderRadius: '8px',
-              border: '1px solid #E1E8F0',
-              background: '#FFFFFF',
-              color: '#68778A',
+              border: '1px solid #DCEBFF',
+              background: '#F2F7FF',
+              color: '#0B3268',
             }}
           >
-            <X size={17} strokeWidth={1.85} />
+            <X size={17} strokeWidth={1.9} />
           </button>
         </div>
 
-        {/* Grouped Navigation */}
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem', flex: 1 }}>
-          {NAV_GROUPS.map((group) => (
-            <div key={group.heading} style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              {!collapsed && (
-                <div
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 600,
-                    letterSpacing: '0.07em',
-                    color: '#68778A',
-                    padding: '0 0.65rem 0.25rem',
-                  }}
-                >
-                  {group.heading}
-                </div>
-              )}
-
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    title={collapsed ? item.label : undefined}
-                    onClick={() => onCloseMobile?.()}
-                    style={({ isActive }) => ({
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: collapsed ? 'center' : 'flex-start',
-                      gap: '0.65rem',
-                      minHeight: '42px',
-                      padding: collapsed ? '0' : '0.5rem 0.7rem',
-                      borderRadius: '8px',
-                      fontSize: '0.875rem',
-                      fontWeight: isActive ? 600 : 500,
-                      background: isActive ? '#EAF2FA' : 'transparent',
-                      color: isActive ? '#3478B9' : '#1C2B40',
-                      textDecoration: 'none',
-                      transition: 'background 0.15s ease, color 0.15s ease',
-                      whiteSpace: 'nowrap',
-                    })}
-                  >
-                    <Icon size={18} strokeWidth={1.85} style={{ flexShrink: 0 }} />
-                    {!collapsed && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>}
-                  </NavLink>
-                );
-              })}
-            </div>
-          ))}
+        {/* Links */}
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: 1 }}>
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                title={collapsed ? item.label : undefined}
+                onClick={() => onCloseMobile?.()}
+                style={({ isActive }) => ({
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: collapsed ? 'center' : 'flex-start',
+                  gap: '0.65rem',
+                  minHeight: '44px',
+                  padding: collapsed ? '0' : '0.5rem 0.75rem',
+                  borderRadius: '8px',
+                  fontSize: '0.875rem',
+                  fontWeight: isActive ? 600 : 500,
+                  background: isActive ? '#0B3268' : 'transparent',
+                  color: isActive ? '#FFFFFF' : '#17243A',
+                  textDecoration: 'none',
+                  transition: 'background 0.15s ease, color 0.15s ease',
+                  whiteSpace: 'nowrap',
+                })}
+              >
+                <Icon size={18} strokeWidth={1.85} style={{ flexShrink: 0 }} />
+                {!collapsed && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>}
+              </NavLink>
+            );
+          })}
         </nav>
 
-        {/* Desktop Collapse Toggle */}
-        <div
-          className="hide-on-mobile"
-          style={{
-            marginTop: 'auto',
-            paddingTop: '0.75rem',
-            borderTop: '1px solid #EDF2F7',
-          }}
-        >
+        {/* Desktop Collapse */}
+        <div className="hide-on-mobile" style={{ marginTop: 'auto', paddingTop: '0.75rem', borderTop: '1px solid #DCEBFF' }}>
           <button
             type="button"
             onClick={onToggleCollapse}
@@ -198,15 +153,15 @@ export const Sidebar = ({
               padding: collapsed ? '0' : '0 0.7rem',
               fontSize: '0.82rem',
               fontWeight: 500,
-              color: '#68778A',
+              color: '#64748B',
               cursor: 'pointer',
             }}
           >
             {collapsed ? (
-              <PanelLeftOpen size={18} strokeWidth={1.85} />
+              <PanelLeftOpen size={18} />
             ) : (
               <>
-                <PanelLeftClose size={18} strokeWidth={1.85} />
+                <PanelLeftClose size={18} />
                 <span>Collapse</span>
               </>
             )}

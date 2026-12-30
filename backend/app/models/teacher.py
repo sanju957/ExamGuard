@@ -12,5 +12,6 @@ class Teacher(MongoBaseModel):
     name: str
     email: str
     password_hash: str
-    role: str = "teacher"  # Options: "teacher", "invigilator", "admin"
+    role: str = "teacher"  # Options: "teacher", "invigilator", "admin", "student"
+    usn: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

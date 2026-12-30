@@ -83,6 +83,7 @@ async def verify_teacher_token(token: Optional[str]) -> Optional[TeacherResponse
         name=teacher_doc["name"],
         email=teacher_doc["email"],
         role=teacher_doc.get("role", "teacher"),
+        usn=teacher_doc.get("usn"),
         created_at=teacher_doc.get("created_at"),
     )
 
@@ -143,5 +144,6 @@ async def get_current_teacher(
         name=teacher_doc["name"],
         email=teacher_doc["email"],
         role=teacher_doc.get("role", "teacher"),
+        usn=teacher_doc.get("usn"),
         created_at=teacher_doc.get("created_at"),
     )

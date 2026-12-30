@@ -5,6 +5,18 @@ export const examService = {
     return api.get(`/exams?skip=${skip}&limit=${limit}`);
   },
 
+  async listAvailableExams() {
+    return api.get('/api/exams/available');
+  },
+
+  async listStudentResults({ usn, studentId } = {}) {
+    const params = new URLSearchParams();
+    if (usn) params.set('usn', usn);
+    if (studentId) params.set('student_id', studentId);
+    const qs = params.toString();
+    return api.get(`/api/exams/student-results${qs ? `?${qs}` : ''}`);
+  },
+
   async createExam(examData) {
     return api.post('/exams', examData);
   },

@@ -59,24 +59,31 @@ async def register_teacher(payload: TeacherRegisterRequest):
     # Securely hash password without blocking the async event loop
     hashed_pwd = await asyncio.to_thread(hash_password, payload.password)
 
-    # Instantiate teacher model
+    # Instantiate account model (teacher, admin, or student)
+    role_value = (payload.role or "teacher").strip().lower()
+    if role_value not in {"teacher", "admin", "invigilator", "student"}:
+        role_value = "teacher"
+    usn_value = payload.usn.strip().upper() if payload.usn and payload.usn.strip() else None
+
     new_teacher = Teacher(
         name=payload.name.strip(),
         email=normalized_email,
         password_hash=hashed_pwd,
-        role=payload.role or "teacher",
+        role=role_value,
+        usn=usn_value,
     )
 
     insert_result = await db["teachers"].insert_one(new_teacher.to_mongo(exclude_none=True))
     new_teacher.id = str(insert_result.inserted_id)
 
-    logger.info("Registered teacher: %s (ID: %s)", new_teacher.email, new_teacher.id)
+    logger.info("Registered account: %s (role=%s, ID=%s)", new_teacher.email, new_teacher.role, new_teacher.id)
 
     return TeacherResponse(
         id=str(new_teacher.id),
         name=new_teacher.name,
         email=new_teacher.email,
         role=new_teacher.role,
+        usn=new_teacher.usn,
         created_at=new_teacher.created_at,
     )
 
@@ -102,14 +109,21 @@ async def login_teacher(payload: TeacherLoginRequest):
             detail="Database service is unavailable",
         )
 
-    normalized_email = payload.email.strip().lower()
+    identifier = payload.email.strip()
+    normalized_email = identifier.lower()
+    normalized_usn = identifier.upper()
 
-    # Find teacher by email
-    teacher_doc = await db["teachers"].find_one({"email": normalized_email})
+    # Find account by email OR USN (case-insensitive)
+    teacher_doc = await db["teachers"].find_one({
+        "$or": [
+            {"email": normalized_email},
+            {"usn": normalized_usn},
+        ]
+    })
     if not teacher_doc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
+            detail="Invalid email/username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -118,21 +132,34 @@ async def login_teacher(payload: TeacherLoginRequest):
     if not is_valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
+            detail="Invalid email/username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    role = teacher_doc.get("role", "teacher")
+    usn = teacher_doc.get("usn")
 
     # Generate JWT token
     token_data = {
         "sub": str(teacher_doc["_id"]),
         "email": teacher_doc["email"],
-        "role": teacher_doc.get("role", "teacher"),
+        "role": role,
+        "name": teacher_doc.get("name", ""),
+        "usn": usn,
     }
     access_token = create_access_token(data=token_data)
 
-    logger.info("Teacher logged in: %s", teacher_doc["email"])
+    logger.info("Account logged in: %s (role=%s)", teacher_doc["email"], role)
 
-    return TokenResponse(access_token=access_token, token_type="bearer")
+    return TokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        id=str(teacher_doc["_id"]),
+        name=teacher_doc.get("name", ""),
+        email=teacher_doc["email"],
+        role=role,
+        usn=usn,
+    )
 
 
 @router.get(

@@ -76,7 +76,7 @@ export const StudentExamDashboard = () => {
   // Redirect if not in exam
   useEffect(() => {
     if (!isInExam) {
-      navigate('/student/join', { replace: true });
+      navigate('/student/dashboard', { replace: true });
     }
   }, [isInExam, navigate]);
 
@@ -383,7 +383,7 @@ export const StudentExamDashboard = () => {
       }
       await logTelemetry('heartbeat', 'Examinee concluded testing session');
       await leaveExam();
-      navigate('/student/join', { replace: true });
+      navigate('/student/dashboard', { replace: true });
     }
   };
 

@@ -311,6 +311,105 @@ async def get_exam_syllabus():
     }
 
 
+@router.get(
+    "/available",
+    status_code=status.HTTP_200_OK,
+    summary="List available and scheduled examinations for students (answers stripped)",
+)
+@api_router.get(
+    "/available",
+    status_code=status.HTTP_200_OK,
+    summary="List available and scheduled examinations for students (answers stripped)",
+)
+async def list_available_exams_for_students():
+    """Return non-cancelled examinations for the Student Dashboard with answer keys stripped."""
+    db = db_manager.get_database()
+    if db is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database service is unavailable",
+        )
+
+    cursor = db["exams"].find({"status": {"$in": ["active", "scheduled", "completed"]}}).sort("created_at", -1).limit(50)
+    results = []
+    async for doc in cursor:
+        doc = await sync_scheduled_exam_status(db, doc)
+        questions = doc.get("questions") or []
+        results.append({
+            "id": str(doc["_id"]),
+            "exam_id": str(doc["_id"]),
+            "exam_code": doc.get("exam_code"),
+            "title": doc["title"],
+            "track": doc.get("track"),
+            "subject": doc.get("subject") or "General",
+            "topic": doc.get("topic"),
+            "duration": doc.get("duration", 30),
+            "question_count": len(questions) if questions else (doc.get("num_questions") or 10),
+            "status": doc.get("status", "active"),
+            "scheduled_start": doc.get("scheduled_start").isoformat() if hasattr(doc.get("scheduled_start"), "isoformat") else doc.get("scheduled_start"),
+            "created_at": doc.get("created_at").isoformat() if hasattr(doc.get("created_at"), "isoformat") else doc.get("created_at"),
+        })
+    return results
+
+
+@router.get(
+    "/student-results",
+    status_code=status.HTTP_200_OK,
+    summary="List previous examination results for the current student",
+)
+@api_router.get(
+    "/student-results",
+    status_code=status.HTTP_200_OK,
+    summary="List previous examination results for the current student",
+)
+async def list_student_previous_results(
+    usn: Optional[str] = Query(default=None),
+    student_id: Optional[str] = Query(default=None),
+):
+    """Return past submissions matching a student's USN or student_id."""
+    db = db_manager.get_database()
+    if db is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database service is unavailable",
+        )
+
+    clauses = []
+    if usn and usn.strip():
+        clauses.append({"usn": usn.strip()})
+        clauses.append({"usn": usn.strip().upper()})
+    if student_id and student_id.strip():
+        clauses.append({"student_id": student_id.strip()})
+    if not clauses:
+        return []
+
+    cursor = db["exam_submissions"].find({"$or": clauses}).sort("submitted_at", -1).limit(50)
+    exam_title_cache: dict = {}
+    items = []
+    async for doc in cursor:
+        ex_id = doc.get("exam_id", "")
+        if ex_id not in exam_title_cache:
+            if ex_id and ObjectId.is_valid(ex_id):
+                ex_doc = await db["exams"].find_one({"_id": ObjectId(ex_id)})
+                exam_title_cache[ex_id] = ex_doc.get("title", "Examination") if ex_doc else "Examination"
+            else:
+                exam_title_cache[ex_id] = "Examination"
+        sub_at = doc.get("submitted_at")
+        items.append({
+            "id": str(doc["_id"]),
+            "exam_id": ex_id,
+            "exam_title": exam_title_cache[ex_id],
+            "student_name": doc.get("student_name", "Candidate"),
+            "usn": doc.get("usn", ""),
+            "total_questions": int(doc.get("total_questions") or 0),
+            "attempted_count": int(doc.get("attempted_count") or 0),
+            "correct_count": int(doc.get("correct_count") or 0),
+            "score_percentage": float(doc.get("score_percentage") or 0.0),
+            "submitted_at": sub_at.isoformat() if hasattr(sub_at, "isoformat") else sub_at,
+        })
+    return items
+
+
 async def _fetch_gemini_batch(api_key: str, track_label: str, safe_subject: str, safe_topic: str, batch_count: int) -> list:
     """Request a single batch (<=25) of strict-JSON PYQs from Gemini."""
     topic_clause = f", specifically focusing on '{safe_topic}'" if safe_topic else ""
