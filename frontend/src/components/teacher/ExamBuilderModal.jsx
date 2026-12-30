@@ -383,9 +383,9 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
     minHeight: '44px',
     padding: '0.45rem 0.65rem',
     borderRadius: '8px',
-    border: active ? '1px solid #0284C7' : '1px solid #E2E8F0',
-    background: active ? '#E0F2FE' : '#FFFFFF',
-    color: active ? '#0369A1' : '#475569',
+    border: active ? '1px solid #2B8CEE' : '1px solid #E2E8F0',
+    background: active ? '#E6F2FE' : '#FFFFFF',
+    color: active ? '#1D78D6' : '#475569',
     fontSize: '0.84rem',
     fontWeight: 600,
     cursor: 'pointer',
@@ -638,8 +638,8 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
             style={{
               width: '100%',
               minHeight: '46px',
-              background: '#0284C7',
-              borderColor: '#0284C7',
+              background: '#2B8CEE',
+              borderColor: '#2B8CEE',
               fontWeight: 600,
             }}
           >
@@ -663,7 +663,7 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
             </button>
 
             {sourceLabel && (
-              <span style={{ fontSize: '0.78rem', color: '#0369A1', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+              <span style={{ fontSize: '0.78rem', color: '#1D78D6', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                 <CheckCircle2 size={14} color="#16A34A" />
                 {sourceLabel} &bull; {questions.length} ready
               </span>
@@ -702,8 +702,8 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
                             fontWeight: 600,
                             padding: '0.12rem 0.5rem',
                             borderRadius: '9999px',
-                            background: '#E0F2FE',
-                            color: '#0369A1',
+                            background: '#E6F2FE',
+                            color: '#1D78D6',
                           }}
                         >
                           {q.tag}
@@ -721,8 +721,8 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
                           height: '36px',
                           borderRadius: '8px',
                           border: '1px solid #E2E8F0',
-                          background: isEditing ? '#E0F2FE' : '#FFFFFF',
-                          color: isEditing ? '#0369A1' : '#475569',
+                          background: isEditing ? '#E6F2FE' : '#FFFFFF',
+                          color: isEditing ? '#1D78D6' : '#475569',
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -839,8 +839,8 @@ export const ExamBuilderModal = ({ isOpen, onClose, onCreated }) => {
             style={{
               width: '100%',
               minHeight: '46px',
-              background: '#0284C7',
-              borderColor: '#0284C7',
+              background: '#2B8CEE',
+              borderColor: '#2B8CEE',
               fontWeight: 600,
             }}
           >

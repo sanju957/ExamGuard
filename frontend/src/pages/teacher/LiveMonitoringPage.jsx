@@ -211,9 +211,9 @@ export const LiveMonitoringPage = () => {
           fontWeight: 600,
           padding: '0.18rem 0.55rem',
           borderRadius: '9999px',
-          background: '#DCEBFF',
-          color: '#1456A0',
-          border: '1px solid #C2DCFF',
+          background: '#E6F2FE',
+          color: '#1D78D6',
+          border: '1px solid #CFE4FA',
           whiteSpace: 'nowrap',
         }}
       >
@@ -250,7 +250,7 @@ export const LiveMonitoringPage = () => {
       {/* Page Title */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#17243A', margin: 0 }}>
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#1E293B', margin: 0 }}>
             Candidate Monitoring
           </h1>
           <p style={{ fontSize: '0.84rem', color: '#64748B', margin: '0.15rem 0 0' }}>
@@ -262,7 +262,7 @@ export const LiveMonitoringPage = () => {
           type="button"
           onClick={() => fetchMonitoringData(selectedExamId)}
           className="touch-btn"
-          style={{ padding: '0 0.9rem', border: '1px solid #DCEBFF', background: '#FFFFFF', color: '#0B3268' }}
+          style={{ padding: '0 0.9rem', border: '1px solid #E6F2FE', background: '#FFFFFF', color: '#2B8CEE' }}
         >
           <RefreshCw size={15} />
           <span>Refresh</span>
@@ -273,7 +273,7 @@ export const LiveMonitoringPage = () => {
       <div
         style={{
           background: '#FFFFFF',
-          border: '1px solid #DCEBFF',
+          border: '1px solid #E6F2FE',
           borderRadius: '14px',
           padding: '1rem',
           display: 'flex',
@@ -304,8 +304,8 @@ export const LiveMonitoringPage = () => {
               className="touch-btn"
               style={{
                 padding: '0 0.85rem',
-                background: '#DCEBFF',
-                color: '#0B3268',
+                background: '#E6F2FE',
+                color: '#2B8CEE',
                 fontFamily: "'JetBrains Mono', monospace",
                 fontWeight: 700,
               }}
@@ -345,8 +345,8 @@ export const LiveMonitoringPage = () => {
         {/* Summary Pills */}
         <div className="overview-kpi-grid">
           {[
-            { label: 'Total', value: candidates.length, bg: '#F2F7FF', color: '#0B3268' },
-            { label: 'Writing Exam', value: writingCount, bg: '#DCEBFF', color: '#1456A0' },
+            { label: 'Total', value: candidates.length, bg: '#F4F9FF', color: '#2B8CEE' },
+            { label: 'Writing Exam', value: writingCount, bg: '#E6F2FE', color: '#1D78D6' },
             { label: 'Completed', value: completedCount, bg: '#ECFDF5', color: '#15803D' },
             { label: 'Alerts', value: alerts.length, bg: '#FFFBEB', color: '#B45309' },
           ].map((pill) => (
@@ -354,7 +354,7 @@ export const LiveMonitoringPage = () => {
               key={pill.label}
               style={{
                 background: pill.bg,
-                border: '1px solid #DCEBFF',
+                border: '1px solid #E6F2FE',
                 borderRadius: '10px',
                 padding: '0.6rem 0.85rem',
                 display: 'flex',
@@ -388,9 +388,9 @@ export const LiveMonitoringPage = () => {
                   borderRadius: '9999px',
                   fontSize: '0.78rem',
                   fontWeight: 600,
-                  background: active ? '#0B3268' : '#FFFFFF',
-                  color: active ? '#FFFFFF' : '#17243A',
-                  border: active ? '1px solid #0B3268' : '1px solid #DCEBFF',
+                  background: active ? '#2B8CEE' : '#FFFFFF',
+                  color: active ? '#FFFFFF' : '#1E293B',
+                  border: active ? '1px solid #2B8CEE' : '1px solid #E6F2FE',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                 }}
@@ -404,21 +404,21 @@ export const LiveMonitoringPage = () => {
 
       {/* Candidate List */}
       {loading ? (
-        <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '14px', padding: '2.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.88rem' }}>
+        <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '14px', padding: '2.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.88rem' }}>
           Loading candidate status...
         </div>
       ) : candidates.length === 0 ? (
         <div
           style={{
             background: '#FFFFFF',
-            border: '1px solid #DCEBFF',
+            border: '1px solid #E6F2FE',
             borderRadius: '14px',
             padding: '2.5rem 1rem',
             textAlign: 'center',
           }}
         >
-          <Users size={36} color="#0B3268" style={{ opacity: 0.35, marginBottom: '0.6rem' }} />
-          <p style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: '#17243A' }}>
+          <Users size={36} color="#2B8CEE" style={{ opacity: 0.35, marginBottom: '0.6rem' }} />
+          <p style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: '#1E293B' }}>
             No candidates are currently participating.
           </p>
         </div>
@@ -446,9 +446,9 @@ export const LiveMonitoringPage = () => {
                   const latestAlert = cAlerts[0];
                   return (
                     <tr key={id}>
-                      <td style={{ fontWeight: 600, color: '#17243A' }}>{c.student_name}</td>
+                      <td style={{ fontWeight: 600, color: '#1E293B' }}>{c.student_name}</td>
                       <td>
-                        <code style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.8rem', color: '#0B3268' }}>
+                        <code style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.8rem', color: '#2B8CEE' }}>
                           {c.student_identifier}
                         </code>
                       </td>
@@ -488,9 +488,9 @@ export const LiveMonitoringPage = () => {
                             minHeight: '36px',
                             padding: '0 0.75rem',
                             borderRadius: '8px',
-                            border: '1px solid #0B3268',
+                            border: '1px solid #2B8CEE',
                             background: '#FFFFFF',
-                            color: '#0B3268',
+                            color: '#2B8CEE',
                             fontSize: '0.8rem',
                           }}
                         >
@@ -515,7 +515,7 @@ export const LiveMonitoringPage = () => {
                   key={id}
                   style={{
                     background: '#FFFFFF',
-                    border: '1px solid #DCEBFF',
+                    border: '1px solid #E6F2FE',
                     borderRadius: '12px',
                     padding: '0.9rem',
                     display: 'flex',
@@ -525,8 +525,8 @@ export const LiveMonitoringPage = () => {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#17243A' }}>{c.student_name}</div>
-                      <div style={{ fontSize: '0.76rem', color: '#0B3268', fontFamily: "'JetBrains Mono', monospace" }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#1E293B' }}>{c.student_name}</div>
+                      <div style={{ fontSize: '0.76rem', color: '#2B8CEE', fontFamily: "'JetBrains Mono', monospace" }}>
                         {c.student_identifier}
                       </div>
                     </div>
@@ -559,7 +559,7 @@ export const LiveMonitoringPage = () => {
                     type="button"
                     onClick={() => setSelectedCandidate(c)}
                     className="touch-btn"
-                    style={{ width: '100%', background: '#0B3268', color: '#FFFFFF', fontSize: '0.84rem' }}
+                    style={{ width: '100%', background: '#2B8CEE', color: '#FFFFFF', fontSize: '0.84rem' }}
                   >
                     View Details
                   </button>
@@ -585,8 +585,8 @@ export const LiveMonitoringPage = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div
                 style={{
-                  background: '#F2F7FF',
-                  border: '1px solid #DCEBFF',
+                  background: '#F4F9FF',
+                  border: '1px solid #E6F2FE',
                   borderRadius: '10px',
                   padding: '0.85rem',
                   display: 'flex',
@@ -597,10 +597,10 @@ export const LiveMonitoringPage = () => {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '1rem', fontWeight: 700, color: '#17243A' }}>
+                  <div style={{ fontSize: '1rem', fontWeight: 700, color: '#1E293B' }}>
                     {selectedCandidate.student_name}
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: '#0B3268', fontFamily: "'JetBrains Mono', monospace" }}>
+                  <div style={{ fontSize: '0.8rem', color: '#2B8CEE', fontFamily: "'JetBrains Mono', monospace" }}>
                     {selectedCandidate.student_identifier} &bull; {selectedCandidate.device_name || 'Client Device'}
                   </div>
                 </div>
@@ -619,32 +619,32 @@ export const LiveMonitoringPage = () => {
               </div>
 
               <div className="overview-kpi-grid">
-                <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.6rem' }}>
+                <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '8px', padding: '0.6rem' }}>
                   <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Exam State</div>
                   <div style={{ marginTop: '0.2rem' }}>{renderExamStateBadge(selectedCandidate)}</div>
                 </div>
-                <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.6rem' }}>
+                <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '8px', padding: '0.6rem' }}>
                   <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Answered</div>
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0B3268', marginTop: '0.15rem' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#2B8CEE', marginTop: '0.15rem' }}>
                     {selectedCandidate.answered_count || 0} / {selectedCandidate.total_questions || selectedExam?.question_count || 0}
                   </div>
                 </div>
-                <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.6rem' }}>
+                <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '8px', padding: '0.6rem' }}>
                   <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Started (IST)</div>
-                  <div style={{ fontSize: '0.76rem', color: '#17243A', fontWeight: 500, marginTop: '0.15rem' }}>
+                  <div style={{ fontSize: '0.76rem', color: '#1E293B', fontWeight: 500, marginTop: '0.15rem' }}>
                     {formatISTDateTime(selectedCandidate.started_at || selectedCandidate.registered_at)}
                   </div>
                 </div>
-                <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.6rem' }}>
+                <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '8px', padding: '0.6rem' }}>
                   <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Completed (IST)</div>
-                  <div style={{ fontSize: '0.76rem', color: '#17243A', fontWeight: 500, marginTop: '0.15rem' }}>
+                  <div style={{ fontSize: '0.76rem', color: '#1E293B', fontWeight: 500, marginTop: '0.15rem' }}>
                     {selectedCandidate.completed_at ? formatISTDateTime(selectedCandidate.completed_at) : 'In progress'}
                   </div>
                 </div>
               </div>
 
               <div>
-                <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0B3268', margin: '0 0 0.5rem' }}>
+                <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#2B8CEE', margin: '0 0 0.5rem' }}>
                   Alerts ({cAlerts.length})
                 </h3>
                 {cAlerts.length === 0 ? (
@@ -656,7 +656,7 @@ export const LiveMonitoringPage = () => {
                     {cAlerts.map((a) => (
                       <div key={a.id || a._id} style={{ padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #FDE68A', background: '#FFFBEB', fontSize: '0.8rem' }}>
                         <div style={{ fontWeight: 600, color: '#B45309' }}>{a.alert_type}</div>
-                        <div style={{ color: '#17243A' }}>{a.message}</div>
+                        <div style={{ color: '#1E293B' }}>{a.message}</div>
                         <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '0.15rem' }}>{formatISTDateTime(a.timestamp)}</div>
                       </div>
                     ))}
@@ -665,7 +665,7 @@ export const LiveMonitoringPage = () => {
               </div>
 
               <div>
-                <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0B3268', margin: '0 0 0.5rem' }}>
+                <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#2B8CEE', margin: '0 0 0.5rem' }}>
                   Activity Log ({cEvents.length})
                 </h3>
                 {cEvents.length === 0 ? (
@@ -676,7 +676,7 @@ export const LiveMonitoringPage = () => {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '180px', overflowY: 'auto' }}>
                     {cEvents.slice(0, 20).map((ev, idx) => (
                       <div key={ev.id || ev._id || idx} style={{ padding: '0.5rem 0.7rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.78rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                        <span style={{ color: '#17243A' }}>{ev.description || ev.event_type}</span>
+                        <span style={{ color: '#1E293B' }}>{ev.description || ev.event_type}</span>
                         <span style={{ color: '#64748B', whiteSpace: 'nowrap' }}>{formatISTTime(ev.timestamp)}</span>
                       </div>
                     ))}

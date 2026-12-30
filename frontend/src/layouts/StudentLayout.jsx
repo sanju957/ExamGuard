@@ -20,12 +20,12 @@ export const StudentLayout = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#F2F7FF' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#F4F9FF' }}>
       <header
         style={{
           height: '56px',
           background: '#FFFFFF',
-          borderBottom: '1px solid #DCEBFF',
+          borderBottom: '1px solid #E6F2FE',
           padding: '0 1rem',
           display: 'flex',
           alignItems: 'center',
@@ -45,7 +45,7 @@ export const StudentLayout = () => {
               width: '30px',
               height: '30px',
               borderRadius: '8px',
-              background: '#0B3268',
+              background: '#2B8CEE',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -59,7 +59,7 @@ export const StudentLayout = () => {
             style={{
               fontWeight: 700,
               fontSize: '0.96rem',
-              color: '#0B3268',
+              color: '#2B8CEE',
               whiteSpace: 'nowrap',
             }}
           >
@@ -81,9 +81,9 @@ export const StudentLayout = () => {
             style={{
               minHeight: '38px',
               padding: '0 0.75rem',
-              border: '1px solid #DCEBFF',
+              border: '1px solid #E6F2FE',
               background: '#FFFFFF',
-              color: '#0B3268',
+              color: '#2B8CEE',
               fontSize: '0.82rem',
             }}
           >

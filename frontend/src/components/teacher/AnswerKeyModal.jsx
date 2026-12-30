@@ -78,8 +78,8 @@ export const AnswerKeyModal = ({ isOpen, onClose, examId }) => {
             style={{
               padding: '1rem 1.15rem',
               borderRadius: '10px',
-              background: '#F0F9FF',
-              border: '1px solid #BAE6FD',
+              background: '#F4F9FF',
+              border: '1px solid #CFE4FA',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',

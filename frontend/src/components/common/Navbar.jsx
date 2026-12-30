@@ -14,7 +14,7 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
       style={{
         height: '56px',
         background: '#FFFFFF',
-        borderBottom: '1px solid #DCEBFF',
+        borderBottom: '1px solid #E6F2FE',
         padding: '0 0.875rem',
       }}
     >
@@ -29,9 +29,9 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
               width: '40px',
               height: '40px',
               borderRadius: '8px',
-              border: '1px solid #DCEBFF',
-              background: '#F2F7FF',
-              color: '#0B3268',
+              border: '1px solid #E6F2FE',
+              background: '#F4F9FF',
+              color: '#2B8CEE',
             }}
           >
             <Menu size={19} strokeWidth={1.9} />
@@ -44,7 +44,7 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
               width: '30px',
               height: '30px',
               borderRadius: '8px',
-              background: '#0B3268',
+              background: '#2B8CEE',
               color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
@@ -58,7 +58,7 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
             style={{
               fontWeight: 700,
               fontSize: '0.96rem',
-              color: '#0B3268',
+              color: '#2B8CEE',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -82,8 +82,8 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
                 width: '34px',
                 height: '34px',
                 borderRadius: '9999px',
-                background: '#DCEBFF',
-                color: '#0B3268',
+                background: '#E6F2FE',
+                color: '#2B8CEE',
                 fontSize: '0.82rem',
                 fontWeight: 700,
                 display: 'inline-flex',
@@ -104,9 +104,9 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
                 width: '40px',
                 height: '40px',
                 borderRadius: '8px',
-                border: '1px solid #DCEBFF',
+                border: '1px solid #E6F2FE',
                 background: '#FFFFFF',
-                color: '#0B3268',
+                color: '#2B8CEE',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',

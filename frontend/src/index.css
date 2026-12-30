@@ -2,29 +2,29 @@
    ExamGuard — Clean White & Light Sky-Blue Google Meet-Style Design System
    Palette:
      Page Background: #FFFFFF / #F8FAFC
-     Soft Sky-Blue Surface: #F0F9FF / #E0F2FE
-     Primary Sky-Blue: #0284C7 (hover #0369A1)
-     Borders: #E2E8F0 (sky-blue accent #BAE6FD)
+     Soft Sky-Blue Surface: #F4F9FF / #E6F2FE
+     Primary Sky-Blue: #2B8CEE (hover #1D78D6)
+     Borders: #E2E8F0 (sky-blue accent #CFE4FA)
      Text: #0F172A (headings) and #475569 (body)
    ========================================================================== */
 
 :root {
-  /* ExamGuard Dark Navy, Light Blue & White System (50% #F2F7FF / 50% #FFFFFF) */
-  --primary: #0B3268;
-  --primary-hover: #1456A0;
-  --primary-light: #DCEBFF;
-  --primary-subtle: #F2F7FF;
-  --primary-border: #DCEBFF;
-  --primary-text: #0B3268;
+  /* ExamGuard Dark Navy, Light Blue & White System (50% #F4F9FF / 50% #FFFFFF) */
+  --primary: #2B8CEE;
+  --primary-hover: #1D78D6;
+  --primary-light: #E6F2FE;
+  --primary-subtle: #F4F9FF;
+  --primary-border: #E6F2FE;
+  --primary-text: #2B8CEE;
 
   /* Secondary Accents */
-  --navy: #0B3268;
-  --navy-light: #DCEBFF;
-  --navy-border: #C2DCFF;
+  --navy: #2B8CEE;
+  --navy-light: #E6F2FE;
+  --navy-border: #CFE4FA;
 
   --secondary: #64748B;
-  --secondary-hover: #17243A;
-  --secondary-light: #F2F7FF;
+  --secondary-hover: #1E293B;
+  --secondary-light: #F4F9FF;
 
   /* Status Colors (subtle fills only) */
   --success: #15803D;
@@ -39,31 +39,31 @@
   --danger-light: #FEF2F2;
   --danger-border: #FECACA;
   --danger-text: #B91C1C;
-  --info: #1456A0;
-  --info-light: #DCEBFF;
-  --info-text: #0B3268;
+  --info: #1D78D6;
+  --info-light: #E6F2FE;
+  --info-text: #2B8CEE;
 
   /* Neutral Surface Palette */
-  --bg-page: #F2F7FF;
+  --bg-page: #F4F9FF;
   --bg-surface: #FFFFFF;
-  --bg-surface-alt: #F2F7FF;
+  --bg-surface-alt: #F4F9FF;
   --bg-card: #FFFFFF;
   --bg-sidebar: #FFFFFF;
   --bg-header: #FFFFFF;
 
   /* Text Colors */
-  --text-main: #17243A;
+  --text-main: #1E293B;
   --text-muted: #64748B;
   --text-dim: #64748B;
   --text-inverse: #FFFFFF;
 
   /* Borders & Soft Shadows */
-  --border-color: #DCEBFF;
+  --border-color: #E6F2FE;
   --border-subtle: #E2E8F0;
-  --border-focus: #1456A0;
-  --shadow-sm: 0 1px 2px rgba(11, 50, 104, 0.05);
-  --shadow-md: 0 2px 6px rgba(11, 50, 104, 0.07);
-  --shadow-lg: 0 8px 20px rgba(11, 50, 104, 0.1);
+  --border-focus: #1D78D6;
+  --shadow-sm: 0 1px 2px rgba(43, 140, 238, 0.05);
+  --shadow-md: 0 2px 6px rgba(43, 140, 238, 0.07);
+  --shadow-lg: 0 8px 20px rgba(43, 140, 238, 0.1);
 
   /* Dimensions & Spacing */
   --radius-sm: 8px;
@@ -87,8 +87,8 @@ html, body {
   height: 100%;
   overflow-x: hidden;
   font-family: 'Inter', 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #F2F7FF;
-  color: #17243A;
+  background-color: #F4F9FF;
+  color: #1E293B;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -209,13 +209,13 @@ p { color: var(--text-muted); }
 }
 
 .sidebar-link:hover {
-  background: #F0F9FF;
+  background: #F4F9FF;
   color: var(--primary);
 }
 
 .sidebar-link.active {
-  background: #F0F9FF;
-  color: #0369A1;
+  background: #F4F9FF;
+  color: #1D78D6;
   font-weight: 600;
 }
 
@@ -571,8 +571,8 @@ p { color: var(--text-muted); }
 
 .classroom-course-banner {
   padding: 1.05rem 1.25rem;
-  background: #F0F9FF;
-  border-bottom: 1px solid #E0F2FE;
+  background: #F4F9FF;
+  border-bottom: 1px solid #E6F2FE;
   color: #0F172A;
   display: flex;
   flex-direction: column;
@@ -1118,8 +1118,8 @@ html, body, #root, .app-layout, .main-wrapper {
 }
 
 .student-option-card.selected {
-  border-color: #0284C7;
-  background: #F0F9FF;
+  border-color: #2B8CEE;
+  background: #F4F9FF;
 }
 
 .student-nav-grid {
@@ -1226,9 +1226,16 @@ html, body, #root, .app-layout, .main-wrapper {
   }
 }
 
+.exam-hall-strip {
+  background-color: #E6F2FE;
+  background-image: radial-gradient(#BFDBFE 1px, transparent 1px);
+  background-size: 16px 16px;
+  border-bottom: 1px solid #CFE4FA;
+}
+
 .clean-table thead tr {
-  background: #DCEBFF;
-  border-bottom: 1px solid #C2DCFF;
+  background: #E6F2FE;
+  border-bottom: 1px solid #CFE4FA;
 }
 
 .clean-table th {
@@ -1236,7 +1243,7 @@ html, body, #root, .app-layout, .main-wrapper {
   padding: 0.72rem 0.9rem;
   font-size: 0.74rem;
   font-weight: 700;
-  color: #0B3268;
+  color: #2B8CEE;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   white-space: nowrap;

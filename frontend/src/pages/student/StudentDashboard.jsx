@@ -85,99 +85,102 @@ export const StudentDashboard = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Welcome Banner */}
+      {/* Student Hall Pass Notice Board */}
       <div
         style={{
           background: '#FFFFFF',
-          border: '1px solid #DCEBFF',
-          borderRadius: '14px',
-          padding: '1.15rem 1.25rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
+          border: '1px solid #CFE4FA',
+          borderRadius: '16px',
+          overflow: 'hidden',
+          boxShadow: '0 1px 3px rgba(43, 140, 238, 0.06)',
         }}
       >
-        <div>
-          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#17243A', margin: 0 }}>
-            Welcome, {studentName}
-          </h1>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
+        <div
+          className="exam-hall-strip"
+          style={{
+            padding: '0.85rem 1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1D78D6', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+              Student Hall Pass
+            </span>
+          </div>
+          <InstallAppButton compact />
+        </div>
+
+        <div style={{ padding: '1.15rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div>
+            <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#1E293B', margin: 0 }}>
+              Welcome, {studentName}
+            </h1>
             {studentUsn && (
               <span
                 style={{
+                  display: 'inline-block',
+                  marginTop: '0.3rem',
                   fontFamily: "'JetBrains Mono', monospace",
                   fontSize: '0.76rem',
                   fontWeight: 700,
-                  color: '#0B3268',
-                  background: '#DCEBFF',
-                  padding: '0.15rem 0.55rem',
+                  color: '#1D78D6',
+                  background: '#E6F2FE',
+                  padding: '0.16rem 0.55rem',
                   borderRadius: '9999px',
                 }}
               >
-                {studentUsn}
+                USN: {studentUsn}
               </span>
             )}
-            <span style={{ fontSize: '0.84rem', color: '#64748B' }}>
-              Your examinations and previous results
-            </span>
           </div>
-        </div>
 
-        <InstallAppButton compact />
-      </div>
-
-      {/* Quick Exam Code Entry Bar */}
-      <form
-        onSubmit={handleQuickJoinSubmit}
-        style={{
-          background: '#FFFFFF',
-          border: '1px solid #DCEBFF',
-          borderRadius: '14px',
-          padding: '1rem 1.25rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: '0.65rem',
-        }}
-      >
-        <div style={{ flex: '1 1 200px', fontSize: '0.88rem', fontWeight: 600, color: '#0B3268' }}>
-          Have a 5-letter Exam Code?
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.5rem', flex: '1 1 260px' }}>
-          <input
-            type="text"
-            maxLength={5}
-            value={quickCode}
-            onChange={(e) => {
-              setQuickCode(normalizeExamCode(e.target.value));
-              if (joinError) setJoinError('');
-            }}
-            placeholder="e.g. VTMQX"
-            className="form-control touch-input"
+          <form
+            onSubmit={handleQuickJoinSubmit}
             style={{
-              flex: 1,
-              fontFamily: "'JetBrains Mono', monospace",
-              fontWeight: 700,
-              letterSpacing: '0.18em',
-              textTransform: 'uppercase',
-              textAlign: 'center',
-              background: '#F2F7FF',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '0.55rem',
+              alignItems: 'center',
             }}
-          />
-          <button
-            type="submit"
-            disabled={Boolean(joiningId)}
-            className="touch-btn"
-            style={{ padding: '0 1.15rem', background: '#0B3268', color: '#FFFFFF', flexShrink: 0 }}
           >
-            <span>{joiningId === 'quick' ? 'Joining...' : 'Join Exam'}</span>
-            <ArrowRight size={15} />
-          </button>
+            <input
+              type="text"
+              maxLength={5}
+              value={quickCode}
+              onChange={(e) => {
+                setQuickCode(normalizeExamCode(e.target.value));
+                if (joinError) setJoinError('');
+              }}
+              placeholder="Enter 5-Letter Hall Code"
+              className="form-control touch-input"
+              style={{
+                flex: '1 1 200px',
+                fontFamily: "'JetBrains Mono', monospace",
+                fontWeight: 700,
+                letterSpacing: '0.16em',
+                textTransform: 'uppercase',
+                textAlign: 'center',
+                border: '1.5px dashed #2B8CEE',
+                background: '#F4F9FF',
+                color: '#1D78D6',
+              }}
+            />
+            <button
+              type="submit"
+              disabled={Boolean(joiningId)}
+              className="touch-btn"
+              style={{ padding: '0 1.25rem', background: '#2B8CEE', color: '#FFFFFF', flexShrink: 0 }}
+            >
+              <span>{joiningId === 'quick' ? 'Entering...' : 'Enter Exam Hall'}</span>
+              <ArrowRight size={15} />
+            </button>
+          </form>
         </div>
-      </form>
+      </div>
 
       {joinError && (
         <div
@@ -200,18 +203,18 @@ export const StudentDashboard = () => {
 
       {/* Available Examinations */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0B3268', margin: 0 }}>
+        <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#2B8CEE', margin: 0 }}>
           Available Examinations
         </h2>
 
         {loading ? (
-          <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '14px', padding: '2rem', textAlign: 'center', color: '#64748B', fontSize: '0.86rem' }}>
+          <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '14px', padding: '2rem', textAlign: 'center', color: '#64748B', fontSize: '0.86rem' }}>
             Loading examinations...
           </div>
         ) : availableExams.length === 0 ? (
-          <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '14px', padding: '2.25rem 1rem', textAlign: 'center', color: '#64748B' }}>
-            <BookOpen size={34} color="#0B3268" style={{ opacity: 0.35, marginBottom: '0.5rem' }} />
-            <div style={{ fontSize: '0.92rem', fontWeight: 600, color: '#17243A' }}>
+          <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '14px', padding: '2.25rem 1rem', textAlign: 'center', color: '#64748B' }}>
+            <BookOpen size={34} color="#2B8CEE" style={{ opacity: 0.35, marginBottom: '0.5rem' }} />
+            <div style={{ fontSize: '0.92rem', fontWeight: 600, color: '#1E293B' }}>
               No examinations available right now
             </div>
             <p style={{ fontSize: '0.82rem', margin: '0.2rem 0 0' }}>
@@ -231,59 +234,70 @@ export const StudentDashboard = () => {
                 ? { bg: '#FFFBEB', color: '#B45309', label: `Scheduled: ${formatISTDateTime(exam.scheduled_start)}` }
                 : session?.examId === id
                 ? { bg: '#FFFBEB', color: '#B45309', label: 'In Progress' }
-                : { bg: '#DCEBFF', color: '#0B3268', label: 'Available' };
+                : { bg: '#E6F2FE', color: '#2B8CEE', label: 'Available' };
 
               return (
                 <div
                   key={id}
                   style={{
                     background: '#FFFFFF',
-                    border: '1px solid #DCEBFF',
+                    border: '1px solid #CFE4FA',
                     borderRadius: '14px',
-                    padding: '1.1rem',
+                    overflow: 'hidden',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    gap: '0.85rem',
                   }}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.16rem 0.55rem', borderRadius: '9999px', background: pillStyle.bg, color: pillStyle.color }}>
-                        {pillStyle.label}
-                      </span>
-                      {exam.exam_code && (
-                        <code style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.76rem', fontWeight: 700, color: '#0B3268' }}>
-                          {exam.exam_code}
-                        </code>
-                      )}
-                    </div>
+                  {/* Classroom Subject Ribbon */}
+                  <div
+                    className="exam-hall-strip"
+                    style={{
+                      padding: '0.65rem 1rem',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#1D78D6' }}>
+                      {exam.subject || 'General'}
+                    </span>
+                    {exam.exam_code && (
+                      <code style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.74rem', fontWeight: 700, color: '#2B8CEE', background: '#FFFFFF', padding: '0.1rem 0.45rem', borderRadius: '6px', border: '1px solid #CFE4FA' }}>
+                        {exam.exam_code}
+                      </code>
+                    )}
+                  </div>
 
-                    <div>
-                      <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#17243A', margin: 0 }}>
+                  <div style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                      <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#1E293B', margin: 0 }}>
                         {exam.title}
                       </h3>
-                      <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '0.15rem' }}>
-                        {exam.subject}
-                        {exam.topic ? ` • ${exam.topic}` : ''}
-                      </div>
+                      <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.14rem 0.5rem', borderRadius: '9999px', background: pillStyle.bg, color: pillStyle.color, flexShrink: 0 }}>
+                        {pillStyle.label}
+                      </span>
                     </div>
 
                     <div style={{ display: 'flex', gap: '1rem', fontSize: '0.78rem', color: '#64748B' }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                        <Clock size={13} color="#0B3268" /> {exam.duration} mins
+                        <Clock size={13} color="#2B8CEE" /> {exam.duration} mins
                       </span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                        <FileText size={13} color="#0B3268" /> {exam.question_count} Questions
+                        <FileText size={13} color="#2B8CEE" /> {exam.question_count} Questions
                       </span>
                     </div>
 
-                    <ul style={{ margin: '0.15rem 0 0', paddingLeft: '1.1rem', fontSize: '0.78rem', color: '#64748B', lineHeight: 1.5 }}>
+                    <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: '#64748B', lineHeight: 1.5 }}>
                       <li>Keep this window focused; tab switching is logged.</li>
                       <li>Copy, paste, and screenshots are restricted.</li>
                       <li>Enable camera when prompted for verification.</li>
                     </ul>
                   </div>
+
+                  <div style={{ padding: '0 1rem 1rem' }}>
 
                   {isCompleted ? (
                     <button
@@ -308,7 +322,7 @@ export const StudentDashboard = () => {
                       className="touch-btn"
                       style={{
                         width: '100%',
-                        background: isScheduled ? '#E2E8F0' : '#0B3268',
+                        background: isScheduled ? '#E2E8F0' : '#2B8CEE',
                         color: isScheduled ? '#64748B' : '#FFFFFF',
                         cursor: isScheduled ? 'not-allowed' : 'pointer',
                       }}
@@ -316,6 +330,7 @@ export const StudentDashboard = () => {
                       {joiningId === id ? 'Starting...' : isScheduled ? 'Not Started Yet' : 'Start Examination'}
                     </button>
                   )}
+                  </div>
                 </div>
               );
             })}
@@ -325,13 +340,13 @@ export const StudentDashboard = () => {
 
       {/* Previous Results */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0B3268', margin: 0 }}>
+        <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#2B8CEE', margin: 0 }}>
           Previous Results
         </h2>
 
         {previousResults.length === 0 ? (
-          <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '14px', padding: '1.75rem 1rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
-            <CheckCircle2 size={28} color="#0B3268" style={{ opacity: 0.3, marginBottom: '0.4rem' }} />
+          <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '14px', padding: '1.75rem 1rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
+            <CheckCircle2 size={28} color="#2B8CEE" style={{ opacity: 0.3, marginBottom: '0.4rem' }} />
             <div>No completed examination results yet.</div>
           </div>
         ) : (
@@ -352,9 +367,9 @@ export const StudentDashboard = () => {
                     const passed = r.score_percentage >= 40;
                     return (
                       <tr key={r.id}>
-                        <td style={{ fontWeight: 600, color: '#17243A' }}>{r.exam_title}</td>
-                        <td style={{ fontWeight: 600, color: '#0B3268' }}>{r.correct_count} / {r.total_questions}</td>
-                        <td style={{ fontWeight: 600, color: '#17243A' }}>{r.score_percentage}%</td>
+                        <td style={{ fontWeight: 600, color: '#1E293B' }}>{r.exam_title}</td>
+                        <td style={{ fontWeight: 600, color: '#2B8CEE' }}>{r.correct_count} / {r.total_questions}</td>
+                        <td style={{ fontWeight: 600, color: '#1E293B' }}>{r.score_percentage}%</td>
                         <td>
                           <span
                             style={{
@@ -387,7 +402,7 @@ export const StudentDashboard = () => {
                     key={r.id}
                     style={{
                       background: '#FFFFFF',
-                      border: '1px solid #DCEBFF',
+                      border: '1px solid #E6F2FE',
                       borderRadius: '12px',
                       padding: '0.9rem',
                       display: 'flex',
@@ -397,11 +412,11 @@ export const StudentDashboard = () => {
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#17243A' }}>{r.exam_title}</div>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#1E293B' }}>{r.exam_title}</div>
                       <div style={{ fontSize: '0.74rem', color: '#64748B' }}>{formatISTDateTime(r.submitted_at)}</div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#0B3268' }}>{r.correct_count}/{r.total_questions}</div>
+                      <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#2B8CEE' }}>{r.correct_count}/{r.total_questions}</div>
                       <span
                         style={{
                           fontSize: '0.68rem',
@@ -431,15 +446,15 @@ export const StudentDashboard = () => {
       >
         {viewResultItem && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.88rem' }}>
-            <div style={{ fontWeight: 700, fontSize: '1.02rem', color: '#0B3268' }}>{viewResultItem.exam_title}</div>
+            <div style={{ fontWeight: 700, fontSize: '1.02rem', color: '#2B8CEE' }}>{viewResultItem.exam_title}</div>
             <div className="overview-kpi-grid">
-              <div style={{ background: '#F2F7FF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.65rem', textAlign: 'center' }}>
+              <div style={{ background: '#F4F9FF', border: '1px solid #E6F2FE', borderRadius: '8px', padding: '0.65rem', textAlign: 'center' }}>
                 <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Score</div>
-                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#0B3268' }}>
+                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#2B8CEE' }}>
                   {viewResultItem.correct_count}/{viewResultItem.total_questions}
                 </div>
               </div>
-              <div style={{ background: '#F2F7FF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.65rem', textAlign: 'center' }}>
+              <div style={{ background: '#F4F9FF', border: '1px solid #E6F2FE', borderRadius: '8px', padding: '0.65rem', textAlign: 'center' }}>
                 <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Percentage</div>
                 <div style={{ fontWeight: 700, fontSize: '1.1rem', color: viewResultItem.score_percentage >= 40 ? '#15803D' : '#B91C1C' }}>
                   {viewResultItem.score_percentage}%
@@ -453,7 +468,7 @@ export const StudentDashboard = () => {
               type="button"
               onClick={() => setViewResultItem(null)}
               className="touch-btn"
-              style={{ width: '100%', background: '#0B3268', color: '#FFFFFF' }}
+              style={{ width: '100%', background: '#2B8CEE', color: '#FFFFFF' }}
             >
               Close
             </button>

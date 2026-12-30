@@ -520,10 +520,10 @@ export const StudentExamDashboard = () => {
         <div
           style={{
             background: '#FFFFFF',
-            border: '1px solid #DCEBFF',
+            border: '1px solid #E6F2FE',
             borderRadius: '16px',
             padding: '1.5rem',
-            boxShadow: '0 2px 10px rgba(11, 50, 104, 0.06)',
+            boxShadow: '0 2px 10px rgba(43, 140, 238, 0.06)',
             display: 'flex',
             flexDirection: 'column',
             gap: '1.15rem',
@@ -556,18 +556,18 @@ export const StudentExamDashboard = () => {
           {/* Exam & Candidate Info */}
           <div
             style={{
-              background: '#F2F7FF',
-              border: '1px solid #DCEBFF',
+              background: '#F4F9FF',
+              border: '1px solid #E6F2FE',
               borderRadius: '12px',
               padding: '0.95rem 1rem',
               display: 'flex',
               flexDirection: 'column',
               gap: '0.35rem',
               fontSize: '0.85rem',
-              color: '#17243A',
+              color: '#1E293B',
             }}
           >
-            <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0B3268' }}>
+            <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#2B8CEE' }}>
               {completionSummary.exam_title || examPaper?.title || 'Examination'}
             </div>
             <div style={{ color: '#64748B' }}>
@@ -586,21 +586,21 @@ export const StudentExamDashboard = () => {
 
           {/* Symmetrical 4-card Result Grid */}
           <div className="overview-kpi-grid">
-            <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 500 }}>Total Questions</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#17243A', marginTop: '0.2rem' }}>{totalQ}</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1E293B', marginTop: '0.2rem' }}>{totalQ}</div>
             </div>
-            <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 500 }}>Answered</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1456A0', marginTop: '0.2rem' }}>{answeredQ} / {totalQ}</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1D78D6', marginTop: '0.2rem' }}>{answeredQ} / {totalQ}</div>
             </div>
-            <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 500 }}>Score</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0B3268', marginTop: '0.2rem' }}>{scoreVal} / {totalQ}</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#2B8CEE', marginTop: '0.2rem' }}>{scoreVal} / {totalQ}</div>
             </div>
-            <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
+            <div style={{ background: '#FFFFFF', border: '1px solid #E6F2FE', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 500 }}>Percentage</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#17243A', marginTop: '0.15rem' }}>{pctVal}%</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#1E293B', marginTop: '0.15rem' }}>{pctVal}%</div>
               <span
                 style={{
                   display: 'inline-block',
@@ -622,7 +622,7 @@ export const StudentExamDashboard = () => {
             type="button"
             onClick={handleReturnToDashboard}
             className="touch-btn"
-            style={{ width: '100%', background: '#0B3268', color: '#FFFFFF', minHeight: '46px' }}
+            style={{ width: '100%', background: '#2B8CEE', color: '#FFFFFF', minHeight: '46px' }}
           >
             Return to Student Dashboard
           </button>
@@ -720,8 +720,8 @@ export const StudentExamDashboard = () => {
                     fontWeight: 600,
                     padding: '0.18rem 0.6rem',
                     borderRadius: '9999px',
-                    background: '#DCEBFF',
-                    color: '#0B3268',
+                    background: '#E6F2FE',
+                    color: '#2B8CEE',
                   }}
                 >
                   Answered {answeredTotal} / {totalQuestionsCount}
@@ -766,7 +766,7 @@ export const StudentExamDashboard = () => {
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
               Candidate: <strong>{session.studentName}</strong> ({session.studentIdentifier}) &bull; Exam Code:{' '}
-              <code style={{ fontWeight: 700, color: 'var(--primary, #0284C7)', fontSize: '0.85rem', letterSpacing: '0.08em' }}>
+              <code style={{ fontWeight: 700, color: 'var(--primary, #2B8CEE)', fontSize: '0.85rem', letterSpacing: '0.08em' }}>
                 {(session.examCode || '').replace(/-/g, '') || 'N/A'}
               </code>
             </div>
@@ -825,9 +825,9 @@ export const StudentExamDashboard = () => {
               style={{
                 fontSize: '0.74rem',
                 fontWeight: 600,
-                color: '#0369A1',
-                background: '#F0F9FF',
-                border: '1px solid #BAE6FD',
+                color: '#1D78D6',
+                background: '#F4F9FF',
+                border: '1px solid #CFE4FA',
                 borderRadius: '8px',
                 padding: '0.35rem 0.65rem',
                 textAlign: 'center',
@@ -1094,8 +1094,8 @@ export const StudentExamDashboard = () => {
                               width: '26px',
                               height: '26px',
                               borderRadius: '9999px',
-                              border: isSelected ? '2px solid #0284C7' : '1px solid #CBD5E1',
-                              background: isSelected ? '#0284C7' : '#FFFFFF',
+                              border: isSelected ? '2px solid #2B8CEE' : '1px solid #CBD5E1',
+                              background: isSelected ? '#2B8CEE' : '#FFFFFF',
                               color: isSelected ? '#FFFFFF' : '#475569',
                               fontSize: '0.78rem',
                               fontWeight: 700,
@@ -1131,7 +1131,7 @@ export const StudentExamDashboard = () => {
                     className="btn btn-primary touch-btn"
                     disabled={safeIdx >= totalQ - 1}
                     onClick={() => setCurrentQIdx((prev) => Math.min(totalQ - 1, prev + 1))}
-                    style={{ width: '100%', background: '#0284C7', borderColor: '#0284C7' }}
+                    style={{ width: '100%', background: '#2B8CEE', borderColor: '#2B8CEE' }}
                   >
                     Next
                   </button>
@@ -1237,7 +1237,7 @@ export const StudentExamDashboard = () => {
         maxWidth="440px"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <p style={{ margin: 0, fontSize: '0.9rem', color: '#17243A', lineHeight: 1.5 }}>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: '#1E293B', lineHeight: 1.5 }}>
             You have answered <strong>{answeredTotal}</strong> of <strong>{totalQuestionsCount}</strong> questions. Once submitted, you cannot change your answers.
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
@@ -1246,7 +1246,7 @@ export const StudentExamDashboard = () => {
               disabled={isSubmittingExam}
               onClick={() => setConfirmSubmitOpen(false)}
               className="touch-btn"
-              style={{ border: '1px solid #DCEBFF', background: '#FFFFFF', color: '#17243A' }}
+              style={{ border: '1px solid #E6F2FE', background: '#FFFFFF', color: '#1E293B' }}
             >
               Cancel
             </button>
@@ -1255,7 +1255,7 @@ export const StudentExamDashboard = () => {
               disabled={isSubmittingExam}
               onClick={() => performSubmit(false)}
               className="touch-btn"
-              style={{ background: '#0B3268', color: '#FFFFFF', opacity: isSubmittingExam ? 0.7 : 1 }}
+              style={{ background: '#2B8CEE', color: '#FFFFFF', opacity: isSubmittingExam ? 0.7 : 1 }}
             >
               {isSubmittingExam ? 'Submitting...' : 'Confirm Submit'}
             </button>

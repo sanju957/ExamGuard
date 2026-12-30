@@ -44,7 +44,7 @@ export const Sidebar = ({
           width: collapsed ? '72px' : '240px',
           minWidth: collapsed ? '72px' : '240px',
           background: '#FFFFFF',
-          borderRight: '1px solid #DCEBFF',
+          borderRight: '1px solid #E6F2FE',
           padding: collapsed ? '1rem 0.5rem' : '1rem 0.75rem',
           transition: 'width 0.18s ease, min-width 0.18s ease, transform 0.22s ease',
         }}
@@ -56,7 +56,7 @@ export const Sidebar = ({
             alignItems: 'center',
             justifyContent: collapsed ? 'center' : 'space-between',
             padding: collapsed ? '0 0 0.85rem' : '0 0.5rem 0.85rem',
-            borderBottom: '1px solid #DCEBFF',
+            borderBottom: '1px solid #E6F2FE',
             marginBottom: '0.85rem',
             minHeight: '44px',
           }}
@@ -67,7 +67,7 @@ export const Sidebar = ({
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                background: '#0B3268',
+                background: '#2B8CEE',
                 color: '#FFFFFF',
                 display: 'flex',
                 alignItems: 'center',
@@ -78,7 +78,7 @@ export const Sidebar = ({
               <ShieldCheck size={18} strokeWidth={1.9} />
             </div>
             {!collapsed && (
-              <span style={{ fontWeight: 700, fontSize: '1.02rem', color: '#0B3268', whiteSpace: 'nowrap' }}>
+              <span style={{ fontWeight: 700, fontSize: '1.02rem', color: '#2B8CEE', whiteSpace: 'nowrap' }}>
                 ExamGuard
               </span>
             )}
@@ -93,9 +93,9 @@ export const Sidebar = ({
               width: '36px',
               height: '36px',
               borderRadius: '8px',
-              border: '1px solid #DCEBFF',
-              background: '#F2F7FF',
-              color: '#0B3268',
+              border: '1px solid #E6F2FE',
+              background: '#F4F9FF',
+              color: '#2B8CEE',
             }}
           >
             <X size={17} strokeWidth={1.9} />
@@ -122,8 +122,8 @@ export const Sidebar = ({
                   borderRadius: '8px',
                   fontSize: '0.875rem',
                   fontWeight: isActive ? 600 : 500,
-                  background: isActive ? '#0B3268' : 'transparent',
-                  color: isActive ? '#FFFFFF' : '#17243A',
+                  background: isActive ? '#2B8CEE' : 'transparent',
+                  color: isActive ? '#FFFFFF' : '#1E293B',
                   textDecoration: 'none',
                   transition: 'background 0.15s ease, color 0.15s ease',
                   whiteSpace: 'nowrap',
@@ -137,7 +137,7 @@ export const Sidebar = ({
         </nav>
 
         {/* Desktop Collapse */}
-        <div className="hide-on-mobile" style={{ marginTop: 'auto', paddingTop: '0.75rem', borderTop: '1px solid #DCEBFF' }}>
+        <div className="hide-on-mobile" style={{ marginTop: 'auto', paddingTop: '0.75rem', borderTop: '1px solid #E6F2FE' }}>
           <button
             type="button"
             onClick={onToggleCollapse}

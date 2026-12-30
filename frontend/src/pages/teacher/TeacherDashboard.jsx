@@ -3,15 +3,14 @@ import { Link } from 'react-router-dom';
 import {
   Radio,
   Users,
-  Wifi,
-  WifiOff,
-  AlertTriangle,
+  CheckCircle2,
   Activity,
   Plus,
   Copy,
   Check,
   ArrowRight,
   Download,
+  ClipboardList,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import examService from '../../services/examService';
@@ -19,6 +18,13 @@ import alertService from '../../services/alertService';
 import ExamBuilderModal from '../../components/teacher/ExamBuilderModal';
 import InstallAppButton from '../../components/common/InstallAppButton';
 import { formatISTDateTime, formatISTTime } from '../../utils/formatIST';
+
+const toTitleCase = (name) =>
+  String(name || 'Teacher')
+    .trim()
+    .split(/\s+/)
+    .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase() : ''))
+    .join(' ');
 
 export const TeacherDashboard = () => {
   const { user } = useAuth();
@@ -86,24 +92,26 @@ export const TeacherDashboard = () => {
   };
 
   const activeExams = exams.filter((e) => e.status === 'active');
-  const onlineCandidates = candidates.filter((c) => c.connection_status === 'online').length;
-  const offlineCandidates = Math.max(0, candidates.length - onlineCandidates);
+  const featuredExam = activeExams[0] || exams.find((e) => e.status === 'scheduled') || null;
+  const completedCandidates = candidates.filter((c) => c.exam_status === 'completed').length;
+  const writingCandidates = candidates.filter((c) => (c.exam_status || 'writing') === 'writing').length;
+  const totalForBar = writingCandidates + completedCandidates;
+  const writingPct = totalForBar > 0 ? Math.round((writingCandidates / totalForBar) * 100) : 0;
+  const completedPct = totalForBar > 0 ? 100 - writingPct : 0;
 
   const summaryCards = [
     { label: 'Active Examinations', value: activeExams.length, icon: Radio },
     { label: 'Total Candidates', value: candidates.length, icon: Users },
-    { label: 'Online Candidates', value: onlineCandidates, icon: Wifi, tone: 'success' },
-    { label: 'Offline Candidates', value: offlineCandidates, icon: WifiOff, tone: offlineCandidates > 0 ? 'danger' : 'neutral' },
-    { label: 'Total Alerts', value: alerts.length, icon: AlertTriangle, tone: alerts.length > 0 ? 'warning' : 'neutral' },
+    { label: 'Completed Submissions', value: completedCandidates, icon: CheckCircle2, tone: 'success' },
     { label: 'Recent Activity', value: recentEventsCount, icon: Activity },
   ];
 
   const sectionCardStyle = {
     background: '#FFFFFF',
-    border: '1px solid #DCEBFF',
+    border: '1px solid #CFE4FA',
     borderRadius: '14px',
     padding: '1.1rem',
-    boxShadow: '0 1px 2px rgba(11, 50, 104, 0.05)',
+    boxShadow: '0 1px 2px rgba(43, 140, 238, 0.05)',
     display: 'flex',
     flexDirection: 'column',
     gap: '0.85rem',
@@ -111,8 +119,8 @@ export const TeacherDashboard = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Top Header Row */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+      {/* Top Header Row (Capitalized Greeting) */}
       <div
         style={{
           display: 'flex',
@@ -123,11 +131,11 @@ export const TeacherDashboard = () => {
         }}
       >
         <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#17243A', margin: 0 }}>
-            Welcome back, {user?.name || 'Teacher'}
+          <h1 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#1E293B', margin: 0 }}>
+            Welcome back, {toTitleCase(user?.name)}
           </h1>
           <p style={{ fontSize: '0.85rem', color: '#64748B', margin: '0.2rem 0 0' }}>
-            Examination control panel and live candidate summary.
+            Classroom Exam Hall overview and live candidate progress.
           </p>
         </div>
 
@@ -138,7 +146,7 @@ export const TeacherDashboard = () => {
             onClick={() => setIsBuilderOpen(true)}
             className="touch-btn"
             style={{
-              background: '#0B3268',
+              background: '#2B8CEE',
               color: '#FFFFFF',
               padding: '0 1rem',
               cursor: 'pointer',
@@ -150,161 +158,283 @@ export const TeacherDashboard = () => {
         </div>
       </div>
 
-      {/* 6 Summary Cards Row */}
-      <div className="teacher-summary-grid">
+      {/* 4 Compact Summary Cards (No Online/Offline Cards) */}
+      <div className="overview-kpi-grid">
         {summaryCards.map((card) => {
           const Icon = card.icon;
-          const iconBg =
-            card.tone === 'success'
-              ? '#ECFDF5'
-              : card.tone === 'warning'
-              ? '#FFFBEB'
-              : card.tone === 'danger'
-              ? '#FEF2F2'
-              : '#DCEBFF';
-          const iconColor =
-            card.tone === 'success'
-              ? '#15803D'
-              : card.tone === 'warning'
-              ? '#B45309'
-              : card.tone === 'danger'
-              ? '#B91C1C'
-              : '#0B3268';
+          const isSuccess = card.tone === 'success';
           return (
             <div
               key={card.label}
               style={{
                 background: '#FFFFFF',
-                border: '1px solid #DCEBFF',
+                border: '1px solid #CFE4FA',
                 borderRadius: '12px',
-                padding: '0.875rem',
-                boxShadow: '0 1px 2px rgba(11, 50, 104, 0.04)',
+                padding: '0.9rem',
+                boxShadow: '0 1px 2px rgba(43, 140, 238, 0.04)',
                 display: 'flex',
-                flexDirection: 'column',
-                gap: '0.5rem',
+                alignItems: 'center',
+                gap: '0.75rem',
               }}
             >
               <div
                 style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  background: iconBg,
-                  color: iconColor,
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '10px',
+                  background: isSuccess ? '#ECFDF5' : '#E6F2FE',
+                  color: isSuccess ? '#15803D' : '#2B8CEE',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  flexShrink: 0,
                 }}
               >
-                <Icon size={17} strokeWidth={1.9} />
+                <Icon size={19} strokeWidth={1.9} />
               </div>
-              <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#17243A', lineHeight: 1.1 }}>
-                {loading ? '—' : card.value}
-              </div>
-              <div style={{ fontSize: '0.74rem', fontWeight: 500, color: '#64748B', lineHeight: 1.25 }}>
-                {card.label}
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#1E293B', lineHeight: 1.1 }}>
+                  {loading ? '—' : card.value}
+                </div>
+                <div style={{ fontSize: '0.75rem', fontWeight: 500, color: '#64748B', marginTop: '0.15rem' }}>
+                  {card.label}
+                </div>
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* 4 Main Dashboard Sections (2x2 on desktop, stacked on mobile) */}
-      <div className="teacher-main-grid">
-        {/* 1. Active Examinations */}
-        <section style={sectionCardStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h2 style={{ fontSize: '0.98rem', fontWeight: 700, color: '#0B3268', margin: 0 }}>
-              Active Examinations
-            </h2>
-            <Link to="/teacher/exams" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1456A0', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
-              Manage <ArrowRight size={13} />
-            </Link>
+      {/* Featured Classroom "Exam Hall Notice Board" Card */}
+      <section
+        style={{
+          background: '#FFFFFF',
+          border: '1px solid #CFE4FA',
+          borderRadius: '16px',
+          overflow: 'hidden',
+          boxShadow: '0 1px 3px rgba(43, 140, 238, 0.06)',
+        }}
+      >
+        <div
+          className="exam-hall-strip"
+          style={{
+            padding: '0.85rem 1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <div
+              style={{
+                width: '30px',
+                height: '30px',
+                borderRadius: '8px',
+                background: '#FFFFFF',
+                border: '1px solid #CFE4FA',
+                color: '#2B8CEE',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <ClipboardList size={17} strokeWidth={1.9} />
+            </div>
+            <span style={{ fontSize: '0.92rem', fontWeight: 700, color: '#1E293B' }}>
+              Exam Hall Notice Board
+            </span>
           </div>
 
-          {exams.length === 0 ? (
-            <div style={{ padding: '1.5rem 0.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
-              No examinations available yet.
+          {featuredExam && (
+            <span
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                padding: '0.16rem 0.6rem',
+                borderRadius: '9999px',
+                background: featuredExam.status === 'active' ? '#ECFDF5' : '#E0F2FE',
+                color: featuredExam.status === 'active' ? '#15803D' : '#0369A1',
+              }}
+            >
+              {featuredExam.status === 'active' ? 'Hall Open' : 'Scheduled'}
+            </span>
+          )}
+        </div>
+
+        <div style={{ padding: '1.25rem' }}>
+          {!featuredExam ? (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center',
+                gap: '0.75rem',
+                padding: '0.75rem 0',
+              }}
+            >
+              <p style={{ margin: 0, fontSize: '0.92rem', color: '#64748B', maxWidth: '460px' }}>
+                Exam Hall is Ready — Create an examination to generate your 5-letter Hall Code.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsBuilderOpen(true)}
+                className="touch-btn"
+                style={{ background: '#2B8CEE', color: '#FFFFFF', padding: '0 1.25rem', cursor: 'pointer' }}
+              >
+                <Plus size={16} />
+                <span>Create Examination</span>
+              </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-              {exams.slice(0, 4).map((exam) => {
-                const id = exam.id || exam._id;
-                const isActive = exam.status === 'active';
-                return (
-                  <div
-                    key={id}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '1rem',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <span
                     style={{
-                      padding: '0.7rem 0.85rem',
-                      borderRadius: '10px',
-                      background: '#F2F7FF',
-                      border: '1px solid #DCEBFF',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      flexWrap: 'wrap',
+                      display: 'inline-block',
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      color: '#0369A1',
+                      background: '#E6F2FE',
+                      padding: '0.14rem 0.55rem',
+                      borderRadius: '9999px',
+                      marginBottom: '0.35rem',
                     }}
                   >
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#17243A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {exam.title}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem', flexWrap: 'wrap', fontSize: '0.74rem', color: '#64748B' }}>
-                        <span>{exam.subject || 'General'}</span>
-                        {exam.exam_code && (
-                          <button
-                            type="button"
-                            onClick={() => handleCopyCode(exam.exam_code)}
-                            style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: '#0B3268', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', cursor: 'pointer' }}
-                          >
-                            {copiedCode === exam.exam_code ? <Check size={11} color="#15803D" /> : <Copy size={11} />}
-                            {exam.exam_code}
-                          </button>
-                        )}
-                        <span>{formatISTTime(exam.scheduled_start || exam.created_at)}</span>
-                      </div>
-                    </div>
+                    {featuredExam.subject || 'General'}
+                    {featuredExam.topic ? ` • ${featuredExam.topic}` : ''}
+                  </span>
+                  <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#1E293B', margin: 0 }}>
+                    {featuredExam.title}
+                  </h2>
+                  <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '0.2rem' }}>
+                    {featuredExam.duration} mins &bull; {formatISTTime(featuredExam.scheduled_start || featuredExam.created_at)}
+                  </div>
+                </div>
 
-                    <Link
-                      to={`/teacher/monitoring?exam_id=${id}`}
+                {/* Dashed-border 5-Letter Hall Code Pass */}
+                {featuredExam.exam_code && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <div
                       style={{
-                        minHeight: '34px',
-                        padding: '0 0.7rem',
-                        borderRadius: '8px',
-                        background: isActive ? '#0B3268' : '#FFFFFF',
-                        color: isActive ? '#FFFFFF' : '#0B3268',
-                        border: '1px solid #0B3268',
-                        fontSize: '0.76rem',
-                        fontWeight: 600,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        textDecoration: 'none',
-                        whiteSpace: 'nowrap',
+                        border: '1.5px dashed #2B8CEE',
+                        background: '#F4F9FF',
+                        color: '#1D78D6',
+                        borderRadius: '10px',
+                        padding: '0.45rem 1rem',
+                        fontFamily: "'JetBrains Mono', monospace",
+                        fontSize: '1.3rem',
+                        fontWeight: 800,
+                        letterSpacing: '0.18em',
                       }}
                     >
-                      Monitor
-                    </Link>
+                      {featuredExam.exam_code}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCode(featuredExam.exam_code)}
+                      className="touch-btn"
+                      style={{
+                        padding: '0 0.9rem',
+                        border: '1px solid #CFE4FA',
+                        background: '#FFFFFF',
+                        color: '#2B8CEE',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {copiedCode === featuredExam.exam_code ? <Check size={15} color="#15803D" /> : <Copy size={15} />}
+                      <span>{copiedCode === featuredExam.exam_code ? 'Copied' : 'Copy Hall Code'}</span>
+                    </button>
                   </div>
-                );
-              })}
+                )}
+              </div>
+
+              {/* 2-Segment Progress Bar: Writing Exam vs Completed */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                  <span style={{ color: '#0369A1' }}>Writing Exam: {writingCandidates}</span>
+                  <span style={{ color: '#15803D' }}>Completed: {completedCandidates}</span>
+                </div>
+                <div
+                  style={{
+                    height: '10px',
+                    borderRadius: '9999px',
+                    background: '#E6F2FE',
+                    overflow: 'hidden',
+                    display: 'flex',
+                  }}
+                >
+                  {writingCandidates > 0 && (
+                    <div style={{ width: `${writingPct}%`, background: '#2B8CEE', transition: 'width 0.3s ease' }} />
+                  )}
+                  {completedCandidates > 0 && (
+                    <div style={{ width: `${completedPct}%`, background: '#15803D', transition: 'width 0.3s ease' }} />
+                  )}
+                </div>
+              </div>
+
+              {/* Direct Actions */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+                <Link
+                  to={`/teacher/monitoring?exam_id=${featuredExam.id || featuredExam._id}`}
+                  className="touch-btn"
+                  style={{
+                    background: '#2B8CEE',
+                    color: '#FFFFFF',
+                    padding: '0 1.1rem',
+                    textDecoration: 'none',
+                  }}
+                >
+                  <span>Open Exam Hall</span>
+                  <ArrowRight size={15} />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setIsBuilderOpen(true)}
+                  className="touch-btn"
+                  style={{
+                    background: '#FFFFFF',
+                    color: '#2B8CEE',
+                    border: '1px solid #CFE4FA',
+                    padding: '0 1rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Plus size={15} />
+                  <span>Create Examination</span>
+                </button>
+              </div>
             </div>
           )}
-        </section>
+        </div>
+      </section>
 
-        {/* 2. Candidate Monitoring */}
+      {/* Main Dashboard Sections (2x2 on desktop, stacked on mobile) */}
+      <div className="teacher-main-grid">
+        {/* Candidate Monitoring */}
         <section style={sectionCardStyle}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h2 style={{ fontSize: '0.98rem', fontWeight: 700, color: '#0B3268', margin: 0 }}>
+            <h2 style={{ fontSize: '0.96rem', fontWeight: 700, color: '#1E293B', margin: 0 }}>
               Candidate Monitoring
             </h2>
-            <Link to="/teacher/monitoring" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1456A0', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+            <Link to="/teacher/monitoring" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#2B8CEE', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
               View All <ArrowRight size={13} />
             </Link>
           </div>
 
           {candidates.length === 0 ? (
-            <div style={{ padding: '1.5rem 0.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
+            <div style={{ padding: '1.25rem 0.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
               No candidates are currently participating.
             </div>
           ) : (
@@ -325,7 +455,7 @@ export const TeacherDashboard = () => {
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#17243A' }}>{c.student_name}</div>
+                      <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#1E293B' }}>{c.student_name}</div>
                       <div style={{ fontSize: '0.74rem', color: '#64748B', fontFamily: "'JetBrains Mono', monospace" }}>
                         {c.student_identifier}
                       </div>
@@ -336,8 +466,8 @@ export const TeacherDashboard = () => {
                         fontWeight: 600,
                         padding: '0.15rem 0.55rem',
                         borderRadius: '9999px',
-                        background: isCompleted ? '#ECFDF5' : '#DCEBFF',
-                        color: isCompleted ? '#15803D' : '#1456A0',
+                        background: isCompleted ? '#ECFDF5' : '#E0F2FE',
+                        color: isCompleted ? '#15803D' : '#0369A1',
                         whiteSpace: 'nowrap',
                       }}
                     >
@@ -350,67 +480,24 @@ export const TeacherDashboard = () => {
           )}
         </section>
 
-        {/* 3. Recent Alerts */}
+        {/* Examination Results */}
         <section style={sectionCardStyle}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h2 style={{ fontSize: '0.98rem', fontWeight: 700, color: '#0B3268', margin: 0 }}>
-              Recent Alerts
+            <h2 style={{ fontSize: '0.96rem', fontWeight: 700, color: '#1E293B', margin: 0 }}>
+              Recent Results
             </h2>
-            <Link to="/teacher/alerts" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1456A0', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
-              All Alerts <ArrowRight size={13} />
-            </Link>
-          </div>
-
-          {alerts.length === 0 ? (
-            <div style={{ padding: '1.5rem 0.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
-              No alerts recorded.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {alerts.slice(0, 4).map((a) => (
-                <div
-                  key={a.id || a._id}
-                  style={{
-                    padding: '0.6rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid #E2E8F0',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    gap: '0.5rem',
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.82rem', color: '#B45309' }}>{a.alert_type}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748B' }}>{a.message}</div>
-                  </div>
-                  <span style={{ fontSize: '0.7rem', color: '#64748B', whiteSpace: 'nowrap' }}>
-                    {formatISTTime(a.timestamp)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* 4. Examination Results */}
-        <section style={sectionCardStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h2 style={{ fontSize: '0.98rem', fontWeight: 700, color: '#0B3268', margin: 0 }}>
-              Examination Results
-            </h2>
-            <Link to="/teacher/reports" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1456A0', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+            <Link to="/teacher/reports" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#2B8CEE', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
               <Download size={13} /> View Reports
             </Link>
           </div>
 
           {recentResults.length === 0 ? (
-            <div style={{ padding: '1.5rem 0.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
+            <div style={{ padding: '1.25rem 0.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.84rem' }}>
               No submissions recorded yet.
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {recentResults.slice(0, 4).map((r) => (
+              {recentResults.slice(0, 5).map((r) => (
                 <div
                   key={r.id || r.usn}
                   style={{
@@ -424,13 +511,13 @@ export const TeacherDashboard = () => {
                   }}
                 >
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#17243A' }}>{r.student_name}</div>
+                    <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#1E293B' }}>{r.student_name}</div>
                     <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
                       {r.usn} &bull; {formatISTDateTime(r.submitted_at)}
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0B3268' }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#2B8CEE' }}>
                       {r.correct_count}/{r.total_questions}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: r.score_percentage >= 40 ? '#15803D' : '#B91C1C', fontWeight: 600 }}>
@@ -443,6 +530,41 @@ export const TeacherDashboard = () => {
           )}
         </section>
       </div>
+
+      {/* Alerts Compact Strip (if any) */}
+      {alerts.length > 0 && (
+        <section style={sectionCardStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h2 style={{ fontSize: '0.96rem', fontWeight: 700, color: '#1E293B', margin: 0 }}>
+              Recent Alerts ({alerts.length})
+            </h2>
+            <Link to="/teacher/alerts" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#2B8CEE', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+              All Alerts <ArrowRight size={13} />
+            </Link>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            {alerts.slice(0, 3).map((a) => (
+              <div
+                key={a.id || a._id}
+                style={{
+                  padding: '0.55rem 0.75rem',
+                  borderRadius: '8px',
+                  background: '#FFFBEB',
+                  border: '1px solid #FDE68A',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  fontSize: '0.8rem',
+                }}
+              >
+                <span style={{ color: '#B45309', fontWeight: 600 }}>{a.alert_type}: <span style={{ color: '#1E293B', fontWeight: 400 }}>{a.message}</span></span>
+                <span style={{ fontSize: '0.7rem', color: '#64748B', whiteSpace: 'nowrap' }}>{formatISTTime(a.timestamp)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <ExamBuilderModal
         isOpen={isBuilderOpen}

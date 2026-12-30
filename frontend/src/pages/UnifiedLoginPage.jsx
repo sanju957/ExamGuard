@@ -133,7 +133,7 @@ export const UnifiedLoginPage = () => {
     <div
       style={{
         minHeight: '100vh',
-        background: '#F2F7FF',
+        background: '#F4F9FF',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -146,10 +146,10 @@ export const UnifiedLoginPage = () => {
           width: '100%',
           maxWidth: '448px',
           background: '#FFFFFF',
-          border: '1px solid #DCEBFF',
+          border: '1px solid #E6F2FE',
           borderRadius: '16px',
           padding: '1.75rem 1.5rem',
-          boxShadow: '0 2px 10px rgba(11, 50, 104, 0.06)',
+          boxShadow: '0 2px 10px rgba(43, 140, 238, 0.06)',
         }}
       >
         {/* Brand Header */}
@@ -159,7 +159,7 @@ export const UnifiedLoginPage = () => {
               width: '48px',
               height: '48px',
               borderRadius: '12px',
-              background: '#0B3268',
+              background: '#2B8CEE',
               color: '#FFFFFF',
               display: 'inline-flex',
               alignItems: 'center',
@@ -170,7 +170,7 @@ export const UnifiedLoginPage = () => {
             <ShieldCheck size={26} strokeWidth={1.9} />
           </div>
 
-          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#17243A', margin: 0 }}>
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#1E293B', margin: 0 }}>
             {isRegister ? 'Create your ExamGuard account' : 'Welcome to ExamGuard'}
           </h1>
           <p style={{ fontSize: '0.86rem', color: '#64748B', margin: '0.35rem 0 0', lineHeight: 1.45 }}>
@@ -230,7 +230,7 @@ export const UnifiedLoginPage = () => {
           {isRegister && (
             <>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label" htmlFor="reg_name" style={{ color: '#17243A' }}>
+                <label className="form-label" htmlFor="reg_name" style={{ color: '#1E293B' }}>
                   Full Name
                 </label>
                 <input
@@ -246,7 +246,7 @@ export const UnifiedLoginPage = () => {
               </div>
 
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label" htmlFor="reg_role" style={{ color: '#17243A' }}>
+                <label className="form-label" htmlFor="reg_role" style={{ color: '#1E293B' }}>
                   Account Type
                 </label>
                 <select
@@ -263,7 +263,7 @@ export const UnifiedLoginPage = () => {
 
               {formData.role === 'student' && (
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" htmlFor="reg_usn" style={{ color: '#17243A' }}>
+                  <label className="form-label" htmlFor="reg_usn" style={{ color: '#1E293B' }}>
                     USN / Roll Number
                   </label>
                   <input
@@ -283,7 +283,7 @@ export const UnifiedLoginPage = () => {
           )}
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" htmlFor="login_email" style={{ color: '#17243A' }}>
+            <label className="form-label" htmlFor="login_email" style={{ color: '#1E293B' }}>
               {isRegister ? 'Email Address' : 'Username or Email'}
             </label>
             <input
@@ -301,14 +301,14 @@ export const UnifiedLoginPage = () => {
 
           <div className="form-group" style={{ marginBottom: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-              <label className="form-label" htmlFor="login_password" style={{ color: '#17243A', marginBottom: 0 }}>
+              <label className="form-label" htmlFor="login_password" style={{ color: '#1E293B', marginBottom: 0 }}>
                 Password
               </label>
               {!isRegister && (
                 <button
                   type="button"
                   onClick={() => setForgotOpen(true)}
-                  style={{ fontSize: '0.78rem', fontWeight: 500, color: '#1456A0', cursor: 'pointer' }}
+                  style={{ fontSize: '0.78rem', fontWeight: 500, color: '#1D78D6', cursor: 'pointer' }}
                 >
                   Forgot password?
                 </button>
@@ -359,7 +359,7 @@ export const UnifiedLoginPage = () => {
               width: '100%',
               minHeight: '46px',
               borderRadius: '8px',
-              background: '#0B3268',
+              background: '#2B8CEE',
               color: '#FFFFFF',
               fontSize: '0.92rem',
               fontWeight: 600,
@@ -395,7 +395,7 @@ export const UnifiedLoginPage = () => {
                   setErrorMsg('');
                   setSuccessMsg('');
                 }}
-                style={{ color: '#1456A0', fontWeight: 600, cursor: 'pointer' }}
+                style={{ color: '#1D78D6', fontWeight: 600, cursor: 'pointer' }}
               >
                 Sign In
               </button>
@@ -410,7 +410,7 @@ export const UnifiedLoginPage = () => {
                   setErrorMsg('');
                   setSuccessMsg('');
                 }}
-                style={{ color: '#1456A0', fontWeight: 600, cursor: 'pointer' }}
+                style={{ color: '#1D78D6', fontWeight: 600, cursor: 'pointer' }}
               >
                 Create an account
               </button>
@@ -426,7 +426,7 @@ export const UnifiedLoginPage = () => {
         title="Password Recovery"
         maxWidth="420px"
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.88rem', color: '#17243A' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.88rem', color: '#1E293B' }}>
           <p style={{ margin: 0, color: '#64748B', lineHeight: 1.5 }}>
             For examination security, password resets are handled by your institution administrator or instructor. Contact your department coordinator to verify your identity and reset access.
           </p>
@@ -434,7 +434,7 @@ export const UnifiedLoginPage = () => {
             type="button"
             onClick={() => setForgotOpen(false)}
             className="touch-btn"
-            style={{ width: '100%', background: '#0B3268', color: '#FFFFFF' }}
+            style={{ width: '100%', background: '#2B8CEE', color: '#FFFFFF' }}
           >
             Back to Sign In
           </button>
