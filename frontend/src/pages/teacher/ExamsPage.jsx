@@ -1,65 +1,73 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BookOpen,
   Plus,
   Search,
   Copy,
   Check,
-  Radio,
-  Users,
+  Eye,
+  Trash2,
+  FileText,
   Play,
   Square,
-  FileText,
-  Calendar,
-  Clock,
-  Link2,
-  CheckCircle2,
+  BookOpen,
   AlertCircle,
+  CheckCircle2,
   X,
-  BarChart2,
-  Trash2,
 } from 'lucide-react';
 import examService from '../../services/examService';
-import StatusBadge from '../../components/common/StatusBadge';
 import Modal from '../../components/common/Modal';
 import ExamBuilderModal from '../../components/teacher/ExamBuilderModal';
 import AnswerKeyModal from '../../components/teacher/AnswerKeyModal';
+import { formatISTDateTime } from '../../utils/formatIST';
 
-const LEVEL_LABELS = {
-  basic: 'Basic',
-  intermediate: 'Intermediate',
-  semester: 'Intermediate',
-  advanced: 'Advanced (Conceptual)',
-  gate: 'Advanced (Conceptual)',
-  engaging_wit: 'Engaging / Light Wit',
+const statusBadgeStyle = (status) => {
+  const s = (status || '').toLowerCase();
+  if (s === 'active') return { background: '#ECFDF5', color: '#15803D', border: '1px solid #BBF7D0' };
+  if (s === 'scheduled') return { background: '#FFFBEB', color: '#B45309', border: '1px solid #FDE68A' };
+  if (s === 'cancelled') return { background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' };
+  return { background: '#EAF2FA', color: '#3478B9', border: '1px solid #C9DDF1' };
 };
 
 export const ExamsPage = () => {
   const [exams, setExams] = useState([]);
+  const [studentCounts, setStudentCounts] = useState({});
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [successMessage, setSuccessMessage] = useState('');
+  const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [copiedCode, setCopiedCode] = useState(null);
-  const [copiedLink, setCopiedLink] = useState(null);
+  const [copiedId, setCopiedId] = useState('');
 
-  // Modals & action states
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
   const [answerKeyExamId, setAnswerKeyExamId] = useState(null);
-  const [startingId, setStartingId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const fetchExams = async () => {
     setLoading(true);
-    setError(null);
+    setError('');
     try {
       const data = await examService.listExams(0, 100);
-      setExams(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setExams(list);
+
+      // Load real student counts for each exam (best effort)
+      const counts = {};
+      await Promise.all(
+        list.slice(0, 15).map(async (exam) => {
+          const id = exam.id || exam._id;
+          try {
+            const studs = await examService.listExamStudents(id);
+            counts[id] = Array.isArray(studs) ? studs.length : 0;
+          } catch {
+            counts[id] = 0;
+          }
+        })
+      );
+      setStudentCounts(counts);
     } catch (err) {
-      setError(err.problem?.detail || err.message || 'Failed to fetch examinations');
+      setError(err.problem?.detail || err.message || 'Failed to load examinations');
     } finally {
       setLoading(false);
     }
@@ -72,42 +80,24 @@ export const ExamsPage = () => {
   const handleCopyCode = (code, id) => {
     if (!code) return;
     navigator.clipboard?.writeText(code).catch(() => {});
-    setCopiedCode(id);
-    setTimeout(() => setCopiedCode(null), 2000);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(''), 1800);
   };
 
-  const handleCopyJoinLink = (code, id) => {
-    const origin = window.location.origin;
-    const link = code ? `${origin}/student/join?code=${encodeURIComponent(code)}` : `${origin}/student/join`;
-    navigator.clipboard?.writeText(link).catch(() => {});
-    setCopiedLink(id);
-    setTimeout(() => setCopiedLink(null), 2000);
-  };
-
-  const handleStatusChange = async (examId, newStatus) => {
+  const handleStatusChange = async (examId, nextStatus) => {
     try {
-      await examService.updateExamStatus(examId, newStatus);
+      if (nextStatus === 'active') {
+        await examService.startExam(examId);
+      } else {
+        await examService.updateExamStatus(examId, nextStatus);
+      }
       setExams((prev) =>
-        prev.map((e) => ((e.id || e._id) === examId ? { ...e, status: newStatus } : e))
+        prev.map((e) => ((e.id || e._id) === examId ? { ...e, status: nextStatus } : e))
       );
-      setSuccessMessage(`Examination status updated to ${newStatus}.`);
-      setTimeout(() => setSuccessMessage(''), 4000);
+      setSuccessMsg(`Examination updated to ${nextStatus}.`);
+      setTimeout(() => setSuccessMsg(''), 3000);
     } catch (err) {
-      alert(`Status transition failed: ${err.problem?.detail || err.message}`);
-    }
-  };
-
-  const handleStartNow = async (examId) => {
-    setStartingId(examId);
-    try {
-      await examService.startExam(examId);
-      setSuccessMessage('Examination started immediately and is now active for students.');
-      setTimeout(() => setSuccessMessage(''), 4500);
-      await fetchExams();
-    } catch (err) {
-      setError(err.problem?.detail || err.message || 'Failed to start examination.');
-    } finally {
-      setStartingId(null);
+      setError(err.problem?.detail || err.message || 'Status update failed');
     }
   };
 
@@ -117,441 +107,350 @@ export const ExamsPage = () => {
     try {
       await examService.deleteExam(deleteTarget.id);
       setExams((prev) => prev.filter((e) => (e.id || e._id) !== deleteTarget.id));
-      setSuccessMessage(`Examination "${deleteTarget.title}" and all associated records were deleted.`);
-      setTimeout(() => setSuccessMessage(''), 4500);
+      setSuccessMsg(`Deleted "${deleteTarget.title}".`);
+      setTimeout(() => setSuccessMsg(''), 3500);
       setDeleteTarget(null);
     } catch (err) {
-      setError(err.problem?.detail || err.message || 'Failed to delete examination.');
+      setError(err.problem?.detail || err.message || 'Delete failed');
       setDeleteTarget(null);
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const handleExamCreated = async (createdExam) => {
-    setSuccessMessage(`Examination "${createdExam?.title || 'Assessment'}" created successfully!`);
-    setTimeout(() => setSuccessMessage(''), 5000);
-    await fetchExams();
-  };
-
   const filteredExams = exams.filter((exam) => {
-    const examId = exam.id || exam._id || '';
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
-      (exam.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (exam.subject || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (exam.exam_code || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      examId.toLowerCase().includes(searchTerm.toLowerCase());
+      (exam.title || '').toLowerCase().includes(q) ||
+      (exam.subject || '').toLowerCase().includes(q) ||
+      (exam.exam_code || '').toLowerCase().includes(q);
     const matchesStatus = statusFilter === 'all' || (exam.status || '').toLowerCase() === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Page Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1.2 }}>
-            Examination Classrooms
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 600, color: '#1C2B40', margin: 0 }}>
+            Examinations
           </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.25rem' }}>
-            Create multi-subject question papers, share exam codes, and review verified answer keys and results.
+          <p style={{ fontSize: '0.84rem', color: '#68778A', margin: '0.15rem 0 0' }}>
+            Create, manage, and supervise all your examinations.
           </p>
         </div>
 
         <button
           type="button"
-          className="btn btn-primary"
           onClick={() => setIsBuilderOpen(true)}
-          id="btn-new-examination"
-          data-testid="new-examination-button"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}
+          className="touch-btn"
+          style={{ background: '#3478B9', color: '#FFFFFF', padding: '0 1rem', cursor: 'pointer' }}
         >
-          <Plus size={18} />
-          <span>New Examination</span>
+          <Plus size={16} strokeWidth={1.9} />
+          <span>Create Examination</span>
         </button>
       </div>
 
-      {/* Success Notification */}
-      {successMessage && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.85rem 1.25rem',
-            borderRadius: '8px',
-            background: 'var(--success-light)',
-            border: '1px solid #BBF7D0',
-            color: 'var(--success-text)',
-            fontSize: '0.9rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <CheckCircle2 size={18} color="var(--success)" />
-            <span>{successMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSuccessMessage('')}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}
-          >
-            <X size={16} />
-          </button>
+      {successMsg && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.7rem 0.9rem', borderRadius: '8px', background: '#ECFDF5', border: '1px solid #BBF7D0', color: '#15803D', fontSize: '0.84rem' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+            <CheckCircle2 size={16} /> {successMsg}
+          </span>
+          <button type="button" onClick={() => setSuccessMsg('')} style={{ color: '#15803D' }}><X size={15} /></button>
         </div>
       )}
 
-      {/* Error Notification */}
       {error && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '1rem',
-            borderRadius: '8px',
-            background: 'var(--danger-light)',
-            color: 'var(--danger-text)',
-            fontSize: '0.9rem',
-          }}
-        >
-          <AlertCircle size={18} color="var(--danger)" />
-          <span>{error}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.7rem 0.9rem', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', fontSize: '0.84rem' }}>
+          <AlertCircle size={16} /> {error}
         </div>
       )}
 
-      {/* Filter & Search Bar */}
-      <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem', padding: '1rem' }}>
-        <div style={{ position: 'relative', flex: '1', minWidth: '240px' }}>
-          <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+      {/* Search + Status Filter Bar */}
+      <div
+        style={{
+          background: '#FFFFFF',
+          border: '1px solid #E1E8F0',
+          borderRadius: '12px',
+          padding: '0.75rem',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: '0.65rem',
+        }}
+      >
+        <div style={{ position: 'relative' }}>
+          <Search size={16} color="#68778A" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
           <input
             type="text"
-            placeholder="Search by title, subject, or exam code..."
+            placeholder="Search title, subject, or 5-letter code..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="form-control"
-            style={{ paddingLeft: '2.5rem' }}
+            className="form-control touch-input"
+            style={{ paddingLeft: '2.25rem' }}
           />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>Status:</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="form-control"
-            style={{ width: 'auto' }}
-          >
-            <option value="all">All Statuses</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="active">Active</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="form-control touch-select"
+          style={{ maxWidth: '220px' }}
+        >
+          <option value="all">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="scheduled">Scheduled</option>
+          <option value="completed">Completed</option>
+        </select>
       </div>
 
-      {/* Google Classroom-Style Course Cards */}
+      {/* Content */}
       {loading ? (
-        <div className="card" style={{ display: 'flex', justifyContent: 'center', padding: '3.5rem' }}>
+        <div style={{ background: '#FFFFFF', border: '1px solid #E1E8F0', borderRadius: '12px', padding: '3rem', display: 'flex', justifyContent: 'center' }}>
           <div className="loading-spinner" />
         </div>
       ) : filteredExams.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: '3.5rem 1rem', color: 'var(--text-muted)' }}>
-          <BookOpen size={48} style={{ opacity: 0.3, marginBottom: '0.75rem' }} />
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '0.25rem' }}>
-            No examinations found
-          </h3>
-          <p style={{ fontSize: '0.875rem', marginBottom: '1.25rem' }}>
-            {searchTerm || statusFilter !== 'all'
-              ? 'Try adjusting your search criteria or status filter.'
-              : 'Click "New Examination" to create your first subject-calibrated exam.'}
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => setIsBuilderOpen(true)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <Plus size={16} />
-            <span>Create New Examination</span>
-          </button>
+        <div style={{ background: '#FFFFFF', border: '1px solid #E1E8F0', borderRadius: '12px', padding: '2.5rem 1rem', textAlign: 'center', color: '#68778A' }}>
+          <BookOpen size={36} style={{ opacity: 0.35, marginBottom: '0.5rem' }} />
+          <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#1C2B40' }}>No examinations found</div>
+          <p style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>Create a new examination or adjust your filters.</p>
         </div>
       ) : (
-        <div className="classroom-course-grid">
-          {filteredExams.map((exam) => {
-            const examId = exam.id || exam._id;
-            const levelLabel = LEVEL_LABELS[exam.difficulty_level] || 'Intermediate';
-            const qCount = exam.question_count ?? exam.num_questions ?? 0;
+        <>
+          {/* Desktop Table */}
+          <div className="desktop-table-wrap">
+            <table className="clean-table">
+              <thead>
+                <tr>
+                  <th>Examination</th>
+                  <th>Code</th>
+                  <th>Schedule (IST)</th>
+                  <th>Duration</th>
+                  <th>Students</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredExams.map((exam) => {
+                  const id = exam.id || exam._id;
+                  const badge = statusBadgeStyle(exam.status);
+                  return (
+                    <tr key={id}>
+                      <td>
+                        <div style={{ fontWeight: 600, color: '#1C2B40' }}>{exam.title}</div>
+                        <div style={{ fontSize: '0.75rem', color: '#68778A' }}>
+                          {exam.subject || 'General'}
+                          {exam.topic ? ` • ${exam.topic}` : ''}
+                        </div>
+                      </td>
+                      <td>
+                        {exam.exam_code && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyCode(exam.exam_code, id)}
+                            style={{
+                              fontFamily: "'JetBrains Mono', monospace",
+                              fontWeight: 700,
+                              fontSize: '0.8rem',
+                              color: '#3478B9',
+                              background: '#EAF2FA',
+                              border: '1px solid #C9DDF1',
+                              borderRadius: '6px',
+                              padding: '0.2rem 0.5rem',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.3rem',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {copiedId === id ? <Check size={12} color="#15803D" /> : <Copy size={12} />}
+                            {exam.exam_code}
+                          </button>
+                        )}
+                      </td>
+                      <td style={{ fontSize: '0.8rem', color: '#68778A', whiteSpace: 'nowrap' }}>
+                        {formatISTDateTime(exam.scheduled_start || exam.created_at)}
+                      </td>
+                      <td style={{ fontSize: '0.82rem', color: '#1C2B40' }}>{exam.duration}m</td>
+                      <td style={{ fontSize: '0.82rem', color: '#1C2B40' }}>{studentCounts[id] ?? 0}</td>
+                      <td>
+                        <span style={{ ...badge, fontSize: '0.72rem', fontWeight: 600, padding: '0.18rem 0.55rem', borderRadius: '9999px', textTransform: 'capitalize' }}>
+                          {exam.status}
+                        </span>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.35rem' }}>
+                          <Link
+                            to={`/teacher/monitoring?exam_id=${id}`}
+                            title="View Live Monitoring"
+                            style={{ width: '34px', height: '34px', borderRadius: '8px', border: '1px solid #E1E8F0', background: '#FFFFFF', color: '#3478B9', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <Eye size={15} />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setAnswerKeyExamId(id)}
+                            title="Answer Key & Paper"
+                            style={{ width: '34px', height: '34px', borderRadius: '8px', border: '1px solid #E1E8F0', background: '#FFFFFF', color: '#1C2B40', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <FileText size={15} />
+                          </button>
+                          {exam.status === 'scheduled' && (
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(id, 'active')}
+                              title="Start Now"
+                              style={{ width: '34px', height: '34px', borderRadius: '8px', border: '1px solid #BBF7D0', background: '#ECFDF5', color: '#15803D', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                            >
+                              <Play size={14} />
+                            </button>
+                          )}
+                          {exam.status === 'active' && (
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(id, 'completed')}
+                              title="End Exam"
+                              style={{ width: '34px', height: '34px', borderRadius: '8px', border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                            >
+                              <Square size={13} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget({ id, title: exam.title })}
+                            title="Delete"
+                            style={{ width: '34px', height: '34px', borderRadius: '8px', border: '1px solid #FECACA', background: '#FEF2F2', color: '#B91C1C', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-            return (
-              <div key={examId} className="classroom-course-card">
-                {/* Soft Sky-Blue Header Strip */}
-                <div className="classroom-course-banner">
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <span
-                      style={{
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                        padding: '0.18rem 0.55rem',
-                        borderRadius: '9999px',
-                        background: '#E0F2FE',
-                        border: '1px solid #BAE6FD',
-                        color: '#0369A1',
-                        whiteSpace: 'normal',
-                        wordBreak: 'break-word',
-                        overflowWrap: 'anywhere',
-                      }}
-                    >
-                      {exam.subject || 'General Assessment'}
-                      {exam.topic ? ` — ${exam.topic}` : ''} &bull; {levelLabel}
+          {/* Mobile Compact Cards */}
+          <div className="mobile-cards-wrap">
+            {filteredExams.map((exam) => {
+              const id = exam.id || exam._id;
+              const badge = statusBadgeStyle(exam.status);
+              return (
+                <div
+                  key={id}
+                  style={{
+                    background: '#FFFFFF',
+                    border: '1px solid #E1E8F0',
+                    borderRadius: '12px',
+                    padding: '0.9rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.6rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.92rem', color: '#1C2B40' }}>{exam.title}</div>
+                      <div style={{ fontSize: '0.76rem', color: '#68778A' }}>
+                        {exam.subject || 'General'} &bull; {exam.duration}m &bull; {studentCounts[id] ?? 0} students
+                      </div>
+                    </div>
+                    <span style={{ ...badge, fontSize: '0.68rem', fontWeight: 600, padding: '0.14rem 0.5rem', borderRadius: '9999px', textTransform: 'capitalize', flexShrink: 0 }}>
+                      {exam.status}
                     </span>
-
-                    <StatusBadge status={exam.status} />
                   </div>
 
-                  <h3
-                    style={{
-                      fontSize: '1.1rem',
-                      fontWeight: 700,
-                      color: '#0F172A',
-                      margin: '0.15rem 0 0',
-                      lineHeight: 1.28,
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {exam.title}
-                  </h3>
-                </div>
-
-                {/* Card Body */}
-                <div style={{ padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.8rem', flex: 1 }}>
-                  {/* Clickable Exam Code & Join Link */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.76rem', color: '#68778A' }}>
+                    <span>{formatISTDateTime(exam.scheduled_start || exam.created_at)}</span>
                     {exam.exam_code && (
                       <button
                         type="button"
-                        onClick={() => handleCopyCode(exam.exam_code, examId)}
-                        title="Click to copy student Exam Code"
+                        onClick={() => handleCopyCode(exam.exam_code, id)}
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          padding: '0.28rem 0.6rem',
-                          borderRadius: '6px',
-                          background: '#EFF6FF',
-                          border: '1px solid #BFDBFE',
-                          color: '#1E3A8A',
                           fontFamily: "'JetBrains Mono', monospace",
                           fontWeight: 700,
-                          fontSize: '0.8rem',
+                          color: '#3478B9',
+                          background: '#EAF2FA',
+                          border: '1px solid #C9DDF1',
+                          borderRadius: '6px',
+                          padding: '0.15rem 0.45rem',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
                         }}
                       >
-                        {copiedCode === examId ? <Check size={13} color="#15803D" /> : <Copy size={13} />}
-                        <span>{copiedCode === examId ? 'Copied!' : exam.exam_code}</span>
+                        {copiedId === id ? <Check size={11} color="#15803D" /> : <Copy size={11} />}
+                        {exam.exam_code}
                       </button>
                     )}
+                  </div>
 
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '0.45rem' }}>
+                    <Link
+                      to={`/teacher/monitoring?exam_id=${id}`}
+                      className="touch-btn"
+                      style={{ background: '#3478B9', color: '#FFFFFF', textDecoration: 'none', fontSize: '0.8rem' }}
+                    >
+                      <Eye size={14} /> View
+                    </Link>
                     <button
                       type="button"
-                      onClick={() => handleCopyJoinLink(exam.exam_code, examId)}
-                      className="btn btn-secondary btn-sm"
-                      style={{ fontSize: '0.75rem', padding: '0.28rem 0.55rem' }}
+                      onClick={() => setAnswerKeyExamId(id)}
+                      className="touch-btn"
+                      style={{ background: '#FFFFFF', border: '1px solid #E1E8F0', color: '#1C2B40', fontSize: '0.8rem' }}
                     >
-                      {copiedLink === examId ? <Check size={12} color="var(--success)" /> : <Link2 size={12} />}
-                      <span>{copiedLink === examId ? 'Copied Link' : 'Copy Join Link'}</span>
+                      <FileText size={14} /> Key
                     </button>
-                  </div>
-
-                  {/* Metadata */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <Clock size={14} color="var(--primary)" />
-                      {exam.duration} mins
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <FileText size={14} color="var(--primary)" />
-                      {qCount} {qCount === 1 ? 'Question' : 'Questions'}
-                    </span>
-                    {(exam.scheduled_start || exam.start_time) && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: exam.status === 'scheduled' ? '#B45309' : 'var(--text-muted)', fontWeight: exam.status === 'scheduled' ? 600 : 400 }}>
-                        <Calendar size={14} color={exam.status === 'scheduled' ? '#D97706' : 'var(--primary)'} />
-                        {exam.status === 'scheduled' && exam.scheduled_start
-                          ? `Starts ${new Date(exam.scheduled_start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
-                          : new Date(exam.scheduled_start || exam.start_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Card Actions Footer */}
-                <div
-                  style={{
-                    padding: '0.85rem 1.25rem',
-                    borderTop: '1px solid var(--border-subtle)',
-                    background: '#F8FAFC',
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: '0.45rem',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                    <Link
-                      to={`/teacher/monitoring?exam_id=${examId}`}
-                      className="btn btn-primary btn-sm"
-                      style={{ fontSize: '0.76rem', padding: '0.32rem 0.65rem' }}
-                    >
-                      <Radio size={13} />
-                      <span>Open Live Classroom</span>
-                    </Link>
-
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => setAnswerKeyExamId(examId)}
-                      style={{ fontSize: '0.76rem', padding: '0.32rem 0.65rem' }}
+                      onClick={() => setDeleteTarget({ id, title: exam.title })}
+                      aria-label="Delete examination"
+                      style={{ width: '44px', height: '44px', borderRadius: '8px', border: '1px solid #FECACA', background: '#FEF2F2', color: '#B91C1C', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <FileText size={13} />
-                      <span>Answer Key &amp; Paper</span>
-                    </button>
-
-                    <Link
-                      to={`/teacher/reports?exam_id=${examId}`}
-                      className="btn btn-secondary btn-sm"
-                      style={{ fontSize: '0.76rem', padding: '0.32rem 0.65rem' }}
-                    >
-                      <BarChart2 size={13} />
-                      <span>View Results</span>
-                    </Link>
-
-                    <Link
-                      to={`/teacher/students?exam_id=${examId}`}
-                      className="btn btn-secondary btn-sm"
-                      title="View registered students"
-                      style={{ fontSize: '0.76rem', padding: '0.32rem 0.55rem' }}
-                    >
-                      <Users size={13} />
-                    </Link>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                    {exam.status === 'scheduled' && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={startingId === examId}
-                        onClick={() => handleStartNow(examId)}
-                        style={{ background: '#15803D', color: '#FFFFFF', fontSize: '0.74rem', padding: '0.3rem 0.65rem' }}
-                      >
-                        <Play size={12} />
-                        <span>{startingId === examId ? 'Starting...' : 'Start Now'}</span>
-                      </button>
-                    )}
-
-                    {exam.status === 'active' && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => handleStatusChange(examId, 'completed')}
-                        style={{ background: '#B45309', color: '#FFFFFF', fontSize: '0.74rem', padding: '0.3rem 0.6rem' }}
-                      >
-                        <Square size={12} />
-                        <span>End</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => setDeleteTarget({ id: examId, title: exam.title })}
-                      title="Delete examination"
-                      style={{
-                        background: '#FFFFFF',
-                        color: '#DC2626',
-                        border: '1px solid #FCA5A5',
-                        fontSize: '0.74rem',
-                        padding: '0.3rem 0.6rem',
-                      }}
-                    >
-                      <Trash2 size={12} />
-                      <span>Delete</span>
+                      <Trash2 size={15} />
                     </button>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </>
       )}
 
-      {/* Multi-Subject Exam & Paper Builder Modal */}
       <ExamBuilderModal
         isOpen={isBuilderOpen}
         onClose={() => setIsBuilderOpen(false)}
-        onCreated={handleExamCreated}
+        onCreated={async () => {
+          setSuccessMsg('Examination created successfully.');
+          await fetchExams();
+        }}
       />
 
-      {/* Answer Key & Explanations Modal */}
       <AnswerKeyModal
         isOpen={Boolean(answerKeyExamId)}
         onClose={() => setAnswerKeyExamId(null)}
         examId={answerKeyExamId}
       />
 
-      {/* Delete Confirmation Modal */}
       <Modal
         isOpen={Boolean(deleteTarget)}
         onClose={() => (!isDeleting ? setDeleteTarget(null) : null)}
         title="Delete Examination"
-        maxWidth="460px"
+        maxWidth="440px"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '0.75rem',
-              padding: '0.9rem 1rem',
-              borderRadius: '10px',
-              background: '#FEF2F2',
-              border: '1px solid #FECACA',
-              color: '#991B1B',
-              fontSize: '0.88rem',
-              lineHeight: 1.5,
-            }}
-          >
-            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px', color: '#DC2626' }} />
-            <div>
-              <strong>{deleteTarget?.title}</strong>
-              <p style={{ margin: '0.35rem 0 0', color: '#7F1D1D', fontSize: '0.84rem' }}>
-                Delete this examination and all its records? This cannot be undone.
-              </p>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={isDeleting}
-              onClick={() => setDeleteTarget(null)}
-            >
+          <p style={{ fontSize: '0.88rem', color: '#1C2B40', margin: 0 }}>
+            Are you sure you want to delete <strong>{deleteTarget?.title}</strong> and all associated records?
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+            <button type="button" className="touch-btn" onClick={() => setDeleteTarget(null)} style={{ border: '1px solid #E1E8F0', background: '#FFFFFF', color: '#1C2B40' }}>
               Cancel
             </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={isDeleting}
-              onClick={handleConfirmDelete}
-              style={{
-                background: '#DC2626',
-                color: '#FFFFFF',
-                border: '1px solid #DC2626',
-              }}
-            >
-              <Trash2 size={14} />
-              <span>{isDeleting ? 'Deleting...' : 'Delete Examination'}</span>
+            <button type="button" className="touch-btn" disabled={isDeleting} onClick={handleConfirmDelete} style={{ background: '#B91C1C', color: '#FFFFFF' }}>
+              {isDeleting ? 'Deleting...' : 'Delete'}
             </button>
           </div>
         </div>

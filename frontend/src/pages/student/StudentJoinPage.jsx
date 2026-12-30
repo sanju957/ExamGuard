@@ -1,25 +1,22 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Laptop, User, Hash, Key, ShieldCheck, AlertCircle, ArrowRight, Info } from 'lucide-react';
+import { ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react';
 import { useStudent } from '../../context/StudentContext';
 import InstallAppButton from '../../components/common/InstallAppButton';
+import { normalizeExamCode } from '../../utils/formatIST';
 
 export const StudentJoinPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { joinExam, isSubmitting, error, clearError } = useStudent();
 
-  // Pre-fill exam code from query params if passed (?code=VTMQX or ?exam_code=VTMQX)
-  const initialCode = (searchParams.get('code') || searchParams.get('exam_code') || '')
-    .replace(/[^a-zA-Z]/g, '')
-    .toUpperCase()
-    .slice(0, 5);
+  const initialCode = normalizeExamCode(searchParams.get('code') || searchParams.get('exam_code') || '');
   const initialExamId = searchParams.get('exam_id') || '';
 
-  // Detect basic device name from navigator
-  const defaultDevice = typeof navigator !== 'undefined'
-    ? `${navigator.userAgent.includes('Chrome') ? 'Chrome' : 'Browser'} on ${navigator.platform || 'Desktop'}`
-    : 'Student Workstation';
+  const defaultDevice =
+    typeof navigator !== 'undefined'
+      ? `${navigator.userAgent.includes('Chrome') ? 'Chrome' : 'Browser'} on ${navigator.platform || 'Device'}`
+      : 'Student Workstation';
 
   const [formData, setFormData] = useState({
     studentName: '',
@@ -34,11 +31,7 @@ export const StudentJoinPage = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    // Enforce strictly 5 uppercase English letters for exam code
-    const formattedValue =
-      name === 'examCode'
-        ? value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 5)
-        : value;
+    const formattedValue = name === 'examCode' ? normalizeExamCode(value) : value;
     setFormData((prev) => ({ ...prev, [name]: formattedValue }));
     if (localError) setLocalError('');
     clearError();
@@ -52,15 +45,15 @@ export const StudentJoinPage = () => {
     const hasId = formData.examId.trim().length > 0;
 
     if (!formData.studentName.trim() || !formData.studentIdentifier.trim() || (!hasCode && !hasId)) {
-      setLocalError('Please complete all required fields, including the Exam Code.');
+      setLocalError('Please complete all required fields, including the 5-letter Exam Code.');
       return;
     }
 
     try {
       await joinExam({
-        studentName: formData.studentName,
-        studentIdentifier: formData.studentIdentifier,
-        deviceName: formData.deviceName,
+        studentName: formData.studentName.trim(),
+        studentIdentifier: formData.studentIdentifier.trim(),
+        deviceName: formData.deviceName.trim() || defaultDevice,
         examCode: formData.examCode,
         examId: formData.examId,
       });
@@ -72,54 +65,40 @@ export const StudentJoinPage = () => {
   };
 
   return (
-    <div style={{ maxWidth: '520px', margin: '2rem auto' }}>
-      <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-        <div
-          style={{
-            width: '48px',
-            height: '48px',
-            borderRadius: '12px',
-            background: '#0284C7',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#ffffff',
-            marginBottom: '1rem',
-          }}
-        >
-          <ShieldCheck size={28} />
-        </div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1.2 }}>
-          Join Examination Room
-        </h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.4rem' }}>
-          Connect your device to the active proctoring session to take your test.
-        </p>
-        <div style={{ marginTop: '0.85rem', display: 'flex', justifyContent: 'center' }}>
-          <InstallAppButton />
-        </div>
-      </div>
-
-      <div className="card" style={{ padding: '2rem' }}>
-        {/* Explanatory Banner */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '0.75rem',
-            padding: '0.85rem 1rem',
-            borderRadius: '8px',
-            background: '#e8f0fe',
-            border: '1px solid #c2e7ff',
-            color: '#174ea6',
-            fontSize: '0.85rem',
-            marginBottom: '1.5rem',
-            lineHeight: 1.45,
-          }}
-        >
-          <Info size={18} style={{ flexShrink: 0, marginTop: '2px', color: '#1a73e8' }} />
-          <div>
-            Enter the <strong>Exam Code</strong> shared by your instructor along with your details to join the examination room.
+    <div style={{ maxWidth: '448px', margin: '1rem auto 0', width: '100%' }}>
+      <div
+        style={{
+          background: '#FFFFFF',
+          border: '1px solid #E1E8F0',
+          borderRadius: '12px',
+          padding: '1.5rem',
+          boxShadow: '0 1px 2px rgba(28, 43, 64, 0.04)',
+        }}
+      >
+        <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '10px',
+              background: '#EAF2FA',
+              color: '#3478B9',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '0.6rem',
+            }}
+          >
+            <ShieldCheck size={22} strokeWidth={1.85} />
+          </div>
+          <h1 style={{ fontSize: '1.25rem', fontWeight: 600, color: '#1C2B40', margin: 0 }}>
+            Join Examination
+          </h1>
+          <p style={{ color: '#68778A', fontSize: '0.84rem', marginTop: '0.25rem', marginBottom: 0 }}>
+            Enter your 5-letter code shared by your teacher.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.65rem' }}>
+            <InstallAppButton compact />
           </div>
         </div>
 
@@ -128,171 +107,143 @@ export const StudentJoinPage = () => {
             style={{
               display: 'flex',
               alignItems: 'flex-start',
-              gap: '0.75rem',
-              padding: '0.85rem 1rem',
+              gap: '0.55rem',
+              padding: '0.7rem 0.85rem',
               borderRadius: '8px',
-              background: 'var(--danger-light)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: 'var(--danger)',
-              fontSize: '0.875rem',
-              marginBottom: '1.5rem',
+              background: '#FEF2F2',
+              border: '1px solid #FECACA',
+              color: '#B91C1C',
+              fontSize: '0.84rem',
+              marginBottom: '1rem',
             }}
           >
-            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <div>{localError || error}</div>
+            <AlertCircle size={16} strokeWidth={1.85} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span>{localError || error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Prominent Exam Code Input */}
-          <div className="form-group">
-            <label className="form-label" htmlFor="examCode" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>Exam Code (from Instructor)</span>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label
+              className="form-label"
+              htmlFor="examCode"
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#1C2B40' }}
+            >
+              <span>5-Letter Exam Code</span>
               <button
                 type="button"
-                onClick={() => setShowIdInput(!showIdInput)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  fontSize: '0.75rem',
-                  color: 'var(--primary, #4285D4)',
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                }}
+                onClick={() => setShowIdInput((prev) => !prev)}
+                style={{ fontSize: '0.74rem', color: '#3478B9', textDecoration: 'underline', cursor: 'pointer' }}
               >
-                {showIdInput ? 'Hide Exam ID' : 'Use 24-char Exam ID instead'}
+                {showIdInput ? 'Hide ID' : 'Use Exam ID'}
               </button>
             </label>
-            <div style={{ position: 'relative' }}>
-              <Key size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                id="examCode"
-                name="examCode"
-                type="text"
-                maxLength={5}
-                required={!formData.examId}
-                placeholder="Enter 5-letter code (e.g. VTMQX)"
-                value={formData.examCode}
-                onChange={handleChange}
-                className="form-control"
-                style={{
-                  paddingLeft: '2.5rem',
-                  fontFamily: 'monospace',
-                  fontSize: '1.05rem',
-                  fontWeight: 600,
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                }}
-              />
-            </div>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem', display: 'block' }}>
-              Ask your teacher for the 5-letter exam code (e.g. VTMQX)
-            </span>
+            <input
+              id="examCode"
+              name="examCode"
+              type="text"
+              maxLength={5}
+              required={!formData.examId}
+              placeholder="e.g. VTMQX"
+              value={formData.examCode}
+              onChange={handleChange}
+              className="form-control touch-input"
+              style={{
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: '1.15rem',
+                fontWeight: 700,
+                letterSpacing: '0.2em',
+                textTransform: 'uppercase',
+                textAlign: 'center',
+                background: '#F4F7FB',
+                color: '#1C2B40',
+              }}
+            />
           </div>
 
-          {/* Optional fallback 24-char Exam ID */}
           {showIdInput && (
-            <div className="form-group" style={{ padding: '0.75rem', background: 'var(--bg-main)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-              <label className="form-label" htmlFor="examId" style={{ fontSize: '0.8rem' }}>
-                Fallback: 24-character Exam ID
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label" htmlFor="examId" style={{ fontSize: '0.78rem', color: '#68778A' }}>
+                Fallback 24-char Exam ID
               </label>
               <input
                 id="examId"
                 name="examId"
                 type="text"
-                placeholder="Paste the 24-char Mongo ObjectId here"
+                placeholder="Paste Exam ID"
                 value={formData.examId}
                 onChange={handleChange}
-                className="form-control"
-                style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}
+                className="form-control touch-input"
+                style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.82rem' }}
               />
             </div>
           )}
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="studentName">
-              Full Legal Name
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label" htmlFor="studentName" style={{ color: '#1C2B40' }}>
+              Full Name
             </label>
-            <div style={{ position: 'relative' }}>
-              <User size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                id="studentName"
-                name="studentName"
-                type="text"
-                required
-                placeholder="e.g. Alex Morgan"
-                value={formData.studentName}
-                onChange={handleChange}
-                className="form-control"
-                style={{ paddingLeft: '2.5rem' }}
-              />
-            </div>
+            <input
+              id="studentName"
+              name="studentName"
+              type="text"
+              required
+              placeholder="e.g. Aarav Sharma"
+              value={formData.studentName}
+              onChange={handleChange}
+              className="form-control touch-input"
+            />
           </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="studentIdentifier">
-              Student ID / Roll Number
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label" htmlFor="studentIdentifier" style={{ color: '#1C2B40' }}>
+              Roll Number / USN
             </label>
-            <div style={{ position: 'relative' }}>
-              <Hash size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                id="studentIdentifier"
-                name="studentIdentifier"
-                type="text"
-                required
-                placeholder="e.g. 2026-CS-042"
-                value={formData.studentIdentifier}
-                onChange={handleChange}
-                className="form-control"
-                style={{ paddingLeft: '2.5rem' }}
-              />
-            </div>
+            <input
+              id="studentIdentifier"
+              name="studentIdentifier"
+              type="text"
+              required
+              placeholder="e.g. 2026CS042"
+              value={formData.studentIdentifier}
+              onChange={handleChange}
+              className="form-control touch-input"
+            />
           </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="deviceName">
-              Device Identifier
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label" htmlFor="deviceName" style={{ color: '#1C2B40' }}>
+              Device Name
             </label>
-            <div style={{ position: 'relative' }}>
-              <Laptop size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                id="deviceName"
-                name="deviceName"
-                type="text"
-                required
-                placeholder="Workstation / Laptop Name"
-                value={formData.deviceName}
-                onChange={handleChange}
-                className="form-control"
-                style={{ paddingLeft: '2.5rem' }}
-              />
-            </div>
-          </div>
-
-          <div style={{ marginTop: '0.5rem', padding: '0.85rem', borderRadius: '8px', background: 'var(--bg-main)', border: '1px solid var(--border-color)', fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-            <span style={{ fontWeight: 600, color: 'var(--text-main)', display: 'block', marginBottom: '0.2rem' }}>
-              Proctoring Policy Notice:
-            </span>
-            By joining, your device connects to the monitoring server. Focus switches, background tabs, and fullscreen exits will be recorded in the live teacher audit log.
+            <input
+              id="deviceName"
+              name="deviceName"
+              type="text"
+              required
+              value={formData.deviceName}
+              onChange={handleChange}
+              className="form-control touch-input"
+            />
           </div>
 
           <button
             type="submit"
-            className="btn btn-primary"
             disabled={isSubmitting}
-            style={{ width: '100%', justifyContent: 'center', padding: '0.8rem', marginTop: '0.5rem' }}
+            className="touch-btn"
+            style={{
+              width: '100%',
+              background: '#3478B9',
+              color: '#FFFFFF',
+              marginTop: '0.25rem',
+            }}
           >
             {isSubmitting ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div className="spinner" style={{ width: '18px', height: '18px', borderWidth: '2px' }} />
-                <span>Connecting to Exam Server...</span>
-              </div>
+              <span>Connecting...</span>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span>Connect & Enter Exam</span>
-                <ArrowRight size={16} />
-              </div>
+              <>
+                <span>Enter Examination</span>
+                <ArrowRight size={16} strokeWidth={1.85} />
+              </>
             )}
           </button>
         </form>

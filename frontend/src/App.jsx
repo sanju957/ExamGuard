@@ -17,6 +17,7 @@ import StudentsPage from './pages/teacher/StudentsPage';
 import LiveMonitoringPage from './pages/teacher/LiveMonitoringPage';
 import AlertsPage from './pages/teacher/AlertsPage';
 import ReportsPage from './pages/teacher/ReportsPage';
+import SettingsPage from './pages/teacher/SettingsPage';
 import StudentJoinPage from './pages/student/StudentJoinPage';
 import StudentExamDashboard from './pages/student/StudentExamDashboard';
 
@@ -41,12 +42,25 @@ function App() {
         >
           <Route index element={<Navigate to="/teacher/dashboard" replace />} />
           <Route path="dashboard" element={<TeacherDashboard />} />
+          <Route path="overview" element={<Navigate to="/teacher/dashboard" replace />} />
           <Route path="exams" element={<ExamsPage />} />
+          <Route path="examinations" element={<Navigate to="/teacher/exams" replace />} />
           <Route path="students" element={<StudentsPage />} />
           <Route path="monitoring" element={<LiveMonitoringPage />} />
           <Route path="alerts" element={<AlertsPage />} />
           <Route path="reports" element={<ReportsPage />} />
+          <Route path="settings" element={<SettingsPage />} />
         </Route>
+
+        {/* Clean top-level route aliases */}
+        <Route path="/dashboard" element={<Navigate to="/teacher/dashboard" replace />} />
+        <Route path="/overview" element={<Navigate to="/teacher/dashboard" replace />} />
+        <Route path="/examinations" element={<Navigate to="/teacher/exams" replace />} />
+        <Route path="/monitoring" element={<Navigate to="/teacher/monitoring" replace />} />
+        <Route path="/students" element={<Navigate to="/teacher/students" replace />} />
+        <Route path="/alerts" element={<Navigate to="/teacher/alerts" replace />} />
+        <Route path="/reports" element={<Navigate to="/teacher/reports" replace />} />
+        <Route path="/settings" element={<Navigate to="/teacher/settings" replace />} />
 
         {/* Student Examinee Portal */}
         <Route path="/student" element={<StudentLayout />}>
