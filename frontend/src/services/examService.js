@@ -53,6 +53,10 @@ export const examService = {
     return api.post(`/api/exams/${examId}/submit`, submissionData);
   },
 
+  async updateProgress(examId, progressData) {
+    return api.post(`/api/exams/${examId}/progress`, progressData);
+  },
+
   async getExamResults(examId) {
     return api.get(`/api/exams/${examId}/results`);
   },

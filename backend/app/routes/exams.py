@@ -15,6 +15,7 @@ from app.database.connection import db_manager
 from app.models.exam import Exam
 from app.schemas.exam import (
     ExamCreateRequest,
+    ExamProgressRequest,
     ExamResponse,
     ExamStatusUpdateRequest,
     ExamSubmissionRequest,
@@ -818,8 +819,57 @@ async def submit_exam_answers(exam_id: str, payload: ExamSubmissionRequest):
     usn = usn or canonical_student_id or "Unknown"
 
     questions = exam_doc.get("questions") or []
+    total_q_fallback = len(questions) if questions else int(exam_doc.get("num_questions") or 0)
+    existing_filter = {"exam_id": exam_id, "usn": usn}
+    existing = await db["exam_submissions"].find_one(existing_filter)
+
+    # Idempotent return if already completed — never reset scores or create duplicate records
+    if existing and (existing.get("exam_status") == "completed" or (device_doc and device_doc.get("exam_status") == "completed")):
+        sub_at = _to_ist(existing.get("completed_at") or existing.get("submitted_at"))
+        st_at = _to_ist(existing.get("started_at") or (device_doc.get("started_at") if device_doc else None))
+        total_q = int(existing.get("total_questions") if existing.get("total_questions") is not None else total_q_fallback)
+        answered = int(existing.get("answered_count") if existing.get("answered_count") is not None else existing.get("attempted_count") or 0)
+        correct = int(existing.get("correct_count") or 0)
+        wrong = int(existing.get("wrong_count", max(0, answered - correct)))
+        pct = float(existing.get("percentage") if existing.get("percentage") is not None else existing.get("score_percentage") or 0.0)
+        passed = bool(existing.get("passed") if existing.get("passed") is not None else pct >= 40.0)
+        time_taken = int(existing.get("time_taken_seconds") or (max(0, int((sub_at - st_at).total_seconds())) if sub_at and st_at else 0))
+        return {
+            "id": str(existing["_id"]),
+            "exam_id": exam_id,
+            "exam_title": exam_doc.get("title", "Examination"),
+            "subject": exam_doc.get("subject") or "General",
+            "exam_code": exam_doc.get("exam_code"),
+            "student_name": existing.get("student_name") or student_name,
+            "usn": usn,
+            "exam_status": "completed",
+            "total_questions": total_q,
+            "attempted_count": answered,
+            "answered_count": answered,
+            "unanswered_count": max(0, total_q - answered),
+            "correct_count": correct,
+            "score": correct,
+            "wrong_count": wrong,
+            "score_percentage": pct,
+            "percentage": pct,
+            "passed": passed,
+            "started_at": st_at.isoformat() if st_at else None,
+            "completed_at": sub_at.isoformat() if sub_at else None,
+            "submitted_at": sub_at.isoformat() if sub_at else None,
+            "time_taken_seconds": time_taken,
+            "already_submitted": True,
+        }
+
     metrics = _compute_submission_metrics(questions, payload.answers)
-    now = datetime.now(timezone.utc)
+    now_ist = datetime.now(IST)
+    started_at_dt = _to_ist(device_doc.get("started_at") or device_doc.get("registered_at")) if device_doc else None
+    time_taken_seconds = max(0, int((now_ist - started_at_dt).total_seconds())) if started_at_dt else 0
+    total_q = metrics["total_questions"]
+    answered = metrics["attempted_count"]
+    correct = metrics["correct_count"]
+    wrong = metrics["wrong_count"]
+    pct = metrics["score_percentage"]
+    passed = pct >= 40.0
 
     submission_doc = {
         "exam_id": exam_id,
@@ -827,16 +877,23 @@ async def submit_exam_answers(exam_id: str, payload: ExamSubmissionRequest):
         "student_name": student_name,
         "usn": usn,
         "answers": payload.answers,
-        "total_questions": metrics["total_questions"],
-        "attempted_count": metrics["attempted_count"],
-        "correct_count": metrics["correct_count"],
-        "wrong_count": metrics["wrong_count"],
-        "score_percentage": metrics["score_percentage"],
-        "submitted_at": now,
+        "exam_status": "completed",
+        "total_questions": total_q,
+        "attempted_count": answered,
+        "answered_count": answered,
+        "unanswered_count": max(0, total_q - answered),
+        "correct_count": correct,
+        "score": correct,
+        "wrong_count": wrong,
+        "score_percentage": pct,
+        "percentage": pct,
+        "passed": passed,
+        "started_at": started_at_dt.isoformat() if started_at_dt else None,
+        "completed_at": now_ist.isoformat(),
+        "submitted_at": now_ist,
+        "time_taken_seconds": time_taken_seconds,
     }
 
-    existing_filter = {"exam_id": exam_id, "usn": usn}
-    existing = await db["exam_submissions"].find_one(existing_filter)
     if existing:
         await db["exam_submissions"].update_one({"_id": existing["_id"]}, {"$set": submission_doc})
         submission_id = str(existing["_id"])
@@ -844,14 +901,156 @@ async def submit_exam_answers(exam_id: str, payload: ExamSubmissionRequest):
         ins = await db["exam_submissions"].insert_one(submission_doc)
         submission_id = str(ins.inserted_id)
 
+    # Mark device session as completed so teachers immediately see "Completed"
+    if device_doc:
+        await db["devices"].update_one(
+            {"_id": device_doc["_id"]},
+            {
+                "$set": {
+                    "exam_status": "completed",
+                    "answered_count": answered,
+                    "total_questions": total_q,
+                    "completed_at": now_ist.isoformat(),
+                    "last_activity": now_ist.isoformat(),
+                    "last_seen": now_ist,
+                    "score": correct,
+                    "percentage": pct,
+                    "passed": passed,
+                }
+            },
+        )
+
+    await ws_manager.broadcast_to_exam(
+        exam_id,
+        {
+            "type": "exam_completed",
+            "event": "exam_completed",
+            "data": {
+                "student_id": canonical_student_id or usn,
+                "usn": usn,
+                "student_name": student_name,
+                "exam_status": "completed",
+                "answered_count": answered,
+                "total_questions": total_q,
+                "score": correct,
+                "percentage": pct,
+                "passed": passed,
+                "completed_at": now_ist.isoformat(),
+            },
+            "timestamp": now_ist.isoformat(),
+        },
+    )
+
     return {
         "id": submission_id,
         "exam_id": exam_id,
+        "exam_title": exam_doc.get("title", "Examination"),
+        "subject": exam_doc.get("subject") or "General",
+        "exam_code": exam_doc.get("exam_code"),
         "student_name": student_name,
         "usn": usn,
-        "total_questions": metrics["total_questions"],
-        "attempted_count": metrics["attempted_count"],
-        "submitted_at": now.isoformat(),
+        "exam_status": "completed",
+        "total_questions": total_q,
+        "attempted_count": answered,
+        "answered_count": answered,
+        "unanswered_count": max(0, total_q - answered),
+        "correct_count": correct,
+        "score": correct,
+        "wrong_count": wrong,
+        "score_percentage": pct,
+        "percentage": pct,
+        "passed": passed,
+        "started_at": started_at_dt.isoformat() if started_at_dt else None,
+        "completed_at": now_ist.isoformat(),
+        "submitted_at": now_ist.isoformat(),
+        "time_taken_seconds": time_taken_seconds,
+        "already_submitted": False,
+    }
+
+
+@router.post(
+    "/{exam_id}/progress",
+    status_code=status.HTTP_200_OK,
+    summary="Update live student answer progress during an active exam",
+)
+@api_router.post(
+    "/{exam_id}/progress",
+    status_code=status.HTTP_200_OK,
+    summary="Update live student answer progress during an active exam",
+)
+async def update_exam_progress(exam_id: str, payload: ExamProgressRequest):
+    """Sync answered_count and last_activity (IST) without overwriting completed sessions."""
+    db = db_manager.get_database()
+    if db is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database service is unavailable",
+        )
+
+    oid = parse_object_id(exam_id)
+    exam_doc = await db["exams"].find_one({"_id": oid})
+    if not exam_doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Exam not found")
+
+    or_clauses = []
+    if payload.student_id and ObjectId.is_valid(payload.student_id):
+        or_clauses.append({"_id": ObjectId(payload.student_id)})
+    if payload.student_id:
+        or_clauses.append({"student_identifier": payload.student_id})
+    if payload.usn:
+        or_clauses.append({"student_identifier": payload.usn.strip()})
+
+    device_doc = await db["devices"].find_one({"exam_id": exam_id, "$or": or_clauses}) if or_clauses else None
+    if not device_doc:
+        return {"updated": False, "exam_status": "not_started"}
+
+    if device_doc.get("exam_status") == "completed":
+        return {"updated": False, "exam_status": "completed"}
+
+    now_ist = datetime.now(IST)
+    questions = exam_doc.get("questions") or []
+    total_q = len(questions) if questions else int(exam_doc.get("num_questions") or 0)
+    answered = max(0, min(total_q if total_q > 0 else payload.answered_count, payload.answered_count))
+
+    await db["devices"].update_one(
+        {"_id": device_doc["_id"]},
+        {
+            "$set": {
+                "exam_status": "writing",
+                "answered_count": answered,
+                "total_questions": total_q,
+                "current_question": payload.current_question,
+                "last_activity": now_ist.isoformat(),
+                "last_seen": now_ist,
+                "connection_status": "online",
+            }
+        },
+    )
+
+    await ws_manager.broadcast_to_exam(
+        exam_id,
+        {
+            "type": "exam_progress",
+            "event": "exam_progress",
+            "data": {
+                "student_id": str(device_doc["_id"]),
+                "usn": device_doc.get("student_identifier", ""),
+                "exam_status": "writing",
+                "answered_count": answered,
+                "total_questions": total_q,
+                "current_question": payload.current_question,
+                "last_activity": now_ist.isoformat(),
+            },
+            "timestamp": now_ist.isoformat(),
+        },
+    )
+
+    return {
+        "updated": True,
+        "exam_status": "writing",
+        "answered_count": answered,
+        "total_questions": total_q,
+        "last_activity": now_ist.isoformat(),
     }
 
 
@@ -1225,19 +1424,67 @@ async def list_exam_students(
             detail="You do not have access to view students for this exam",
         )
 
+    questions = exam_doc.get("questions") or []
+    exam_total_q = len(questions) if questions else int(exam_doc.get("num_questions") or 0)
+
+    submissions_map = {}
+    async for sub in db["exam_submissions"].find({"exam_id": exam_id}):
+        if sub.get("usn"):
+            submissions_map[sub["usn"]] = sub
+        if sub.get("student_id"):
+            submissions_map[sub["student_id"]] = sub
+
     cursor = db["devices"].find({"exam_id": exam_id}).sort("registered_at", 1).skip(skip).limit(limit)
     students = []
     async for doc in cursor:
+        doc_id = str(doc["_id"])
+        usn = doc.get("student_identifier", "")
+        sub = submissions_map.get(usn) or submissions_map.get(doc_id)
+
+        if sub or doc.get("exam_status") == "completed":
+            exam_status = "completed"
+            answered = int(
+                (sub.get("answered_count") if sub and sub.get("answered_count") is not None else None)
+                or (sub.get("attempted_count") if sub else None)
+                or doc.get("answered_count")
+                or 0
+            )
+            total_q = int((sub.get("total_questions") if sub and sub.get("total_questions") is not None else None) or doc.get("total_questions") or exam_total_q)
+            score = sub.get("correct_count") if sub else doc.get("score")
+            pct = (
+                float(sub.get("percentage") if sub.get("percentage") is not None else sub.get("score_percentage") or 0.0)
+                if sub
+                else doc.get("percentage")
+            )
+            passed = bool(pct >= 40.0) if pct is not None else doc.get("passed")
+            completed_at = (sub.get("completed_at") or sub.get("submitted_at")) if sub else doc.get("completed_at")
+        else:
+            exam_status = doc.get("exam_status") or "writing"
+            answered = int(doc.get("answered_count") or 0)
+            total_q = int(doc.get("total_questions") or exam_total_q)
+            score = None
+            pct = None
+            passed = None
+            completed_at = None
+
         students.append(
             DeviceResponse(
-                id=str(doc["_id"]),
+                id=doc_id,
                 student_name=doc["student_name"],
-                student_identifier=doc["student_identifier"],
+                student_identifier=usn,
                 device_name=doc["device_name"],
                 exam_id=doc["exam_id"],
                 connection_status=doc["connection_status"],
                 last_seen=doc["last_seen"],
                 registered_at=doc.get("registered_at"),
+                exam_status=exam_status,
+                answered_count=answered,
+                total_questions=total_q,
+                started_at=doc.get("started_at") or doc.get("registered_at"),
+                completed_at=completed_at,
+                score=score,
+                percentage=pct,
+                passed=passed,
             )
         )
 

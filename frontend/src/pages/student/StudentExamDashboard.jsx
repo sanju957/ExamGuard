@@ -6,6 +6,8 @@ import {
   Minimize2,
   LogOut,
   CheckCircle,
+  CheckCircle2,
+  Clock,
   Video,
   VideoOff,
   Camera,
@@ -15,7 +17,9 @@ import {
 import { useStudent } from '../../context/StudentContext';
 import examService from '../../services/examService';
 import StatusBadge from '../../components/common/StatusBadge';
+import Modal from '../../components/common/Modal';
 import screenShareService from '../../services/screenShareService';
+import { formatISTDateTime } from '../../utils/formatIST';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -40,6 +44,12 @@ export const StudentExamDashboard = () => {
   const [currentQIdx, setCurrentQIdx] = useState(0);
   const [examAnswers, setExamAnswers] = useState({ q1: '', q2: '', q3: '' });
   const [savedStatus, setSavedStatus] = useState('');
+  const [remainingSeconds, setRemainingSeconds] = useState(null);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+  const [isSubmittingExam, setIsSubmittingExam] = useState(false);
+  const [completionSummary, setCompletionSummary] = useState(null);
+  const autoSubmittedRef = useRef(false);
+  const examStartMsRef = useRef(Date.now());
 
   // Security deterrence & screen-blur shield state
   const [isScreenBlurred, setIsScreenBlurred] = useState(false);
@@ -67,18 +77,72 @@ export const StudentExamDashboard = () => {
     examService
       .getExamPaper(session.examId)
       .then((paper) => {
-        if (active && paper) setExamPaper(paper);
+        if (active && paper) {
+          setExamPaper(paper);
+          examStartMsRef.current = Date.now();
+          const mins = Number(paper.duration) > 0 ? Number(paper.duration) : 30;
+          setRemainingSeconds(mins * 60);
+        }
       })
       .catch(() => {});
     return () => { active = false; };
   }, [session?.examId]);
 
-  // Redirect if not in exam
+  // Countdown timer with automatic submission at 00:00
   useEffect(() => {
-    if (!isInExam) {
+    if (completionSummary || remainingSeconds === null) return;
+    if (remainingSeconds <= 0) {
+      if (!autoSubmittedRef.current) {
+        autoSubmittedRef.current = true;
+        performSubmit(true);
+      }
+      return;
+    }
+    const timer = setInterval(() => {
+      setRemainingSeconds((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [remainingSeconds, completionSummary]);
+
+  const formatTimer = (secs) => {
+    if (secs === null || secs === undefined) return '--:--';
+    const safe = Math.max(0, secs);
+    const m = Math.floor(safe / 60);
+    const s = safe % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  const formatDurationTaken = (secs) => {
+    const safe = Math.max(0, Number(secs) || 0);
+    const m = Math.floor(safe / 60);
+    const s = safe % 60;
+    return m > 0 ? `${m}m ${s}s` : `${s}s`;
+  };
+
+  const handleSelectOption = (qIdx, optIdx) => {
+    setMcqAnswers((prev) => {
+      const next = { ...prev, [qIdx]: optIdx };
+      const answeredCount = Object.values(next).filter((v) => v !== undefined && v !== null && v !== '').length;
+      if (session?.examId && session?.deviceId) {
+        examService
+          .updateProgress(session.examId, {
+            student_id: session.deviceId,
+            usn: session.studentIdentifier,
+            answered_count: answeredCount,
+            current_question: qIdx,
+          })
+          .catch(() => {});
+      }
+      return next;
+    });
+  };
+
+  // Redirect if not in exam (unless showing completion summary)
+  useEffect(() => {
+    if (!isInExam && !completionSummary) {
       navigate('/student/dashboard', { replace: true });
     }
-  }, [isInExam, navigate]);
+  }, [isInExam, completionSummary, navigate]);
 
   // Safe wrapper for recording telemetry
   const logTelemetry = async (type, desc, appName = 'Student Client', throttleKey = null) => {
@@ -366,25 +430,76 @@ export const StudentExamDashboard = () => {
     }
   };
 
-  const handleFinishExam = async () => {
-    if (window.confirm('Are you sure you want to conclude and submit your examination?')) {
-      screenShareService.stopAll();
+  const performSubmit = async (isAutoSubmit = false) => {
+    if (isSubmittingExam || completionSummary) return;
+    setIsSubmittingExam(true);
+    setConfirmSubmitOpen(false);
+    screenShareService.stopAll();
+
+    const fallbackElapsed = Math.max(0, Math.round((Date.now() - examStartMsRef.current) / 1000));
+    const totalQ = examPaper?.questions?.length || 0;
+    const answeredCount = Object.values(mcqAnswers).filter((v) => v !== undefined && v !== null && v !== '').length;
+
+    try {
+      let summary = null;
       if (session?.examId) {
-        try {
-          await examService.submitExam(session.examId, {
-            student_id: session.deviceId,
-            student_name: session.studentName,
-            usn: session.studentIdentifier,
-            answers: mcqAnswers,
-          });
-        } catch (err) {
-          console.warn('Exam answers submission notice:', err);
-        }
+        summary = await examService.submitExam(session.examId, {
+          student_id: session.deviceId,
+          student_name: session.studentName,
+          usn: session.studentIdentifier,
+          answers: mcqAnswers,
+        });
       }
-      await logTelemetry('heartbeat', 'Examinee concluded testing session');
-      await leaveExam();
-      navigate('/student/dashboard', { replace: true });
+      await logTelemetry(
+        'heartbeat',
+        isAutoSubmit ? 'Examination auto-submitted when timer ended' : 'Examinee submitted examination'
+      );
+      setCompletionSummary(
+        summary || {
+          exam_title: examPaper?.title || 'Examination',
+          subject: examPaper?.subject || 'General',
+          exam_code: session?.examCode || '',
+          student_name: session?.studentName || 'Candidate',
+          usn: session?.studentIdentifier || '',
+          total_questions: totalQ,
+          answered_count: answeredCount,
+          correct_count: 0,
+          score: 0,
+          percentage: 0,
+          passed: false,
+          completed_at: new Date().toISOString(),
+          time_taken_seconds: fallbackElapsed,
+        }
+      );
+    } catch (err) {
+      console.warn('Exam answers submission error:', err);
+      setCompletionSummary({
+        exam_title: examPaper?.title || 'Examination',
+        subject: examPaper?.subject || 'General',
+        exam_code: session?.examCode || '',
+        student_name: session?.studentName || 'Candidate',
+        usn: session?.studentIdentifier || '',
+        total_questions: totalQ,
+        answered_count: answeredCount,
+        correct_count: 0,
+        score: 0,
+        percentage: 0,
+        passed: false,
+        completed_at: new Date().toISOString(),
+        time_taken_seconds: fallbackElapsed,
+      });
+    } finally {
+      setIsSubmittingExam(false);
     }
+  };
+
+  const handleFinishExam = () => {
+    setConfirmSubmitOpen(true);
+  };
+
+  const handleReturnToDashboard = async () => {
+    await leaveExam();
+    navigate('/student/dashboard', { replace: true });
   };
 
   const handleSaveAnswers = (e) => {
@@ -393,7 +508,133 @@ export const StudentExamDashboard = () => {
     logTelemetry('heartbeat', 'Examinee progress auto-saved');
   };
 
+  // Accurate "Examination Completed" Summary Screen
+  if (completionSummary) {
+    const totalQ = Number(completionSummary.total_questions) || 0;
+    const answeredQ = Number(completionSummary.answered_count ?? completionSummary.attempted_count) || 0;
+    const scoreVal = Number(completionSummary.score ?? completionSummary.correct_count) || 0;
+    const pctVal = Number(completionSummary.percentage ?? completionSummary.score_percentage) || 0;
+    const passed = Boolean(completionSummary.passed ?? pctVal >= 40);
+    return (
+      <div style={{ maxWidth: '580px', margin: '1rem auto', width: '100%' }}>
+        <div
+          style={{
+            background: '#FFFFFF',
+            border: '1px solid #DCEBFF',
+            borderRadius: '16px',
+            padding: '1.5rem',
+            boxShadow: '0 2px 10px rgba(11, 50, 104, 0.06)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '1.15rem',
+          }}
+        >
+          {/* Soft green verified banner */}
+          <div
+            style={{
+              background: '#ECFDF5',
+              border: '1px solid #BBF7D0',
+              borderRadius: '12px',
+              padding: '0.9rem 1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.65rem',
+              color: '#15803D',
+            }}
+          >
+            <CheckCircle2 size={22} style={{ flexShrink: 0 }} />
+            <div>
+              <div style={{ fontSize: '1rem', fontWeight: 700 }}>
+                Examination Completed &amp; Submitted
+              </div>
+              <div style={{ fontSize: '0.8rem' }}>
+                Your answers have been recorded securely.
+              </div>
+            </div>
+          </div>
+
+          {/* Exam & Candidate Info */}
+          <div
+            style={{
+              background: '#F2F7FF',
+              border: '1px solid #DCEBFF',
+              borderRadius: '12px',
+              padding: '0.95rem 1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.35rem',
+              fontSize: '0.85rem',
+              color: '#17243A',
+            }}
+          >
+            <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0B3268' }}>
+              {completionSummary.exam_title || examPaper?.title || 'Examination'}
+            </div>
+            <div style={{ color: '#64748B' }}>
+              {completionSummary.subject || examPaper?.subject || 'General'}
+              {completionSummary.exam_code ? ` • Code: ${completionSummary.exam_code}` : ''}
+            </div>
+            <div style={{ marginTop: '0.25rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.82rem' }}>
+              <span><strong>Candidate:</strong> {completionSummary.student_name || session?.studentName}</span>
+              <span><strong>USN:</strong> <code>{completionSummary.usn || session?.studentIdentifier}</code></span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.8rem', color: '#64748B' }}>
+              <span><strong>Submitted (IST):</strong> {formatISTDateTime(completionSummary.completed_at || completionSummary.submitted_at)}</span>
+              <span><strong>Duration Taken:</strong> {formatDurationTaken(completionSummary.time_taken_seconds)}</span>
+            </div>
+          </div>
+
+          {/* Symmetrical 4-card Result Grid */}
+          <div className="overview-kpi-grid">
+            <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 500 }}>Total Questions</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#17243A', marginTop: '0.2rem' }}>{totalQ}</div>
+            </div>
+            <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 500 }}>Answered</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1456A0', marginTop: '0.2rem' }}>{answeredQ} / {totalQ}</div>
+            </div>
+            <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 500 }}>Score</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0B3268', marginTop: '0.2rem' }}>{scoreVal} / {totalQ}</div>
+            </div>
+            <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '10px', padding: '0.75rem', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 500 }}>Percentage</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#17243A', marginTop: '0.15rem' }}>{pctVal}%</div>
+              <span
+                style={{
+                  display: 'inline-block',
+                  marginTop: '0.2rem',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  padding: '0.1rem 0.5rem',
+                  borderRadius: '9999px',
+                  background: passed ? '#ECFDF5' : '#FEF2F2',
+                  color: passed ? '#15803D' : '#B91C1C',
+                }}
+              >
+                {passed ? 'Passed' : 'Failed'}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleReturnToDashboard}
+            className="touch-btn"
+            style={{ width: '100%', background: '#0B3268', color: '#FFFFFF', minHeight: '46px' }}
+          >
+            Return to Student Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!session) return null;
+
+  const answeredTotal = Object.values(mcqAnswers).filter((v) => v !== undefined && v !== null && v !== '').length;
+  const totalQuestionsCount = examPaper?.questions?.length || 0;
 
   return (
     <div
@@ -472,6 +713,38 @@ export const StudentExamDashboard = () => {
                 Active Examination Session
               </h1>
               <StatusBadge status="online" label="Proctored" />
+              {totalQuestionsCount > 0 && (
+                <span
+                  style={{
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    padding: '0.18rem 0.6rem',
+                    borderRadius: '9999px',
+                    background: '#DCEBFF',
+                    color: '#0B3268',
+                  }}
+                >
+                  Answered {answeredTotal} / {totalQuestionsCount}
+                </span>
+              )}
+              {remainingSeconds !== null && (
+                <span
+                  style={{
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    padding: '0.18rem 0.6rem',
+                    borderRadius: '9999px',
+                    background: remainingSeconds <= 60 ? '#FEF2F2' : '#FFFBEB',
+                    color: remainingSeconds <= 60 ? '#B91C1C' : '#B45309',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                  }}
+                >
+                  <Clock size={12} /> {formatTimer(remainingSeconds)}
+                </span>
+              )}
               {canShareScreen && isSharingScreen && (
                 <span
                   className="badge badge-success"
@@ -813,7 +1086,7 @@ export const StudentExamDashboard = () => {
                         <button
                           key={optIdx}
                           type="button"
-                          onClick={() => setMcqAnswers((prev) => ({ ...prev, [safeIdx]: optIdx }))}
+                          onClick={() => handleSelectOption(safeIdx, optIdx)}
                           className={`student-option-card${isSelected ? ' selected' : ''}`}
                         >
                           <span
@@ -955,6 +1228,40 @@ export const StudentExamDashboard = () => {
         </form>
         </div>
       </div>
+
+      {/* Confirm Submit Modal */}
+      <Modal
+        isOpen={confirmSubmitOpen}
+        onClose={() => (!isSubmittingExam ? setConfirmSubmitOpen(false) : null)}
+        title="Submit Examination?"
+        maxWidth="440px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: '#17243A', lineHeight: 1.5 }}>
+            You have answered <strong>{answeredTotal}</strong> of <strong>{totalQuestionsCount}</strong> questions. Once submitted, you cannot change your answers.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+            <button
+              type="button"
+              disabled={isSubmittingExam}
+              onClick={() => setConfirmSubmitOpen(false)}
+              className="touch-btn"
+              style={{ border: '1px solid #DCEBFF', background: '#FFFFFF', color: '#17243A' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isSubmittingExam}
+              onClick={() => performSubmit(false)}
+              className="touch-btn"
+              style={{ background: '#0B3268', color: '#FFFFFF', opacity: isSubmittingExam ? 0.7 : 1 }}
+            >
+              {isSubmittingExam ? 'Submitting...' : 'Confirm Submit'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

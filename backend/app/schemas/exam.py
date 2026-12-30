@@ -66,6 +66,15 @@ class ExamSubmissionRequest(BaseModel):
     answers: Union[Dict[str, Any], List[Any]] = Field(default_factory=dict)
 
 
+class ExamProgressRequest(BaseModel):
+    """Payload for live answer progress sync during an active examination."""
+
+    student_id: Optional[str] = None
+    usn: Optional[str] = None
+    answered_count: int = Field(default=0, ge=0)
+    current_question: Optional[int] = Field(default=None, ge=0)
+
+
 class ExamResponse(BaseModel):
     """Response model for examination details."""
 

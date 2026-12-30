@@ -20,6 +20,7 @@ export const LiveMonitoringPage = () => {
   const [loading, setLoading] = useState(true);
   const [selectedCandidate, setSelectedCandidate] = useState(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'writing' | 'completed' | 'offline'
 
   const wsRef = useRef(null);
 
@@ -109,6 +110,46 @@ export const LiveMonitoringPage = () => {
           } else if ((msg?.event === 'alert_created' || msg?.type === 'alert') && msg?.data) {
             const incomingAlert = msg.data;
             setAlerts((prev) => [incomingAlert, ...prev.slice(0, 199)]);
+          } else if ((msg?.event === 'exam_progress' || msg?.type === 'exam_progress') && msg?.data) {
+            const p = msg.data;
+            setCandidates((prev) =>
+              prev.map((c) => {
+                const cId = c.id || c._id;
+                if (cId === p.student_id || c.student_identifier === p.usn) {
+                  if (c.exam_status === 'completed') return c;
+                  return {
+                    ...c,
+                    exam_status: 'writing',
+                    answered_count: p.answered_count,
+                    total_questions: p.total_questions || c.total_questions,
+                    connection_status: 'online',
+                    last_seen: p.last_activity || new Date().toISOString(),
+                  };
+                }
+                return c;
+              })
+            );
+          } else if ((msg?.event === 'exam_completed' || msg?.type === 'exam_completed') && msg?.data) {
+            const comp = msg.data;
+            setCandidates((prev) =>
+              prev.map((c) => {
+                const cId = c.id || c._id;
+                if (cId === comp.student_id || c.student_identifier === comp.usn) {
+                  return {
+                    ...c,
+                    exam_status: 'completed',
+                    answered_count: comp.answered_count,
+                    total_questions: comp.total_questions || c.total_questions,
+                    score: comp.score,
+                    percentage: comp.percentage,
+                    passed: comp.passed,
+                    completed_at: comp.completed_at,
+                    last_seen: comp.completed_at || new Date().toISOString(),
+                  };
+                }
+                return c;
+              })
+            );
           }
         },
       });
@@ -116,7 +157,12 @@ export const LiveMonitoringPage = () => {
       wsRef.current = client;
     }
 
+    const pollInterval = setInterval(() => {
+      fetchMonitoringData(selectedExamId);
+    }, 20000);
+
     return () => {
+      clearInterval(pollInterval);
       if (wsRef.current) {
         wsRef.current.disconnect();
         wsRef.current = null;
@@ -127,6 +173,54 @@ export const LiveMonitoringPage = () => {
   const selectedExam = exams.find((e) => (e.id || e._id) === selectedExamId);
   const onlineCount = candidates.filter((c) => c.connection_status === 'online').length;
   const offlineCount = Math.max(0, candidates.length - onlineCount);
+  const writingCount = candidates.filter((c) => (c.exam_status || 'writing') === 'writing').length;
+  const completedCount = candidates.filter((c) => c.exam_status === 'completed').length;
+
+  const filteredCandidates = candidates.filter((c) => {
+    if (statusFilter === 'writing') return (c.exam_status || 'writing') === 'writing';
+    if (statusFilter === 'completed') return c.exam_status === 'completed';
+    if (statusFilter === 'offline') return c.connection_status !== 'online';
+    return true;
+  });
+
+  const renderExamStateBadge = (c) => {
+    const total = c.total_questions || selectedExam?.question_count || 0;
+    if (c.exam_status === 'completed') {
+      const scoreText = c.score !== null && c.score !== undefined ? `${c.score}/${total}` : 'Done';
+      return (
+        <span
+          style={{
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            padding: '0.18rem 0.55rem',
+            borderRadius: '9999px',
+            background: '#ECFDF5',
+            color: '#15803D',
+            border: '1px solid #BBF7D0',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          Completed &bull; {scoreText}
+        </span>
+      );
+    }
+    return (
+      <span
+        style={{
+          fontSize: '0.72rem',
+          fontWeight: 600,
+          padding: '0.18rem 0.55rem',
+          borderRadius: '9999px',
+          background: '#DCEBFF',
+          color: '#1456A0',
+          border: '1px solid #C2DCFF',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        Writing Exam &bull; {c.answered_count || 0}/{total}
+      </span>
+    );
+  };
 
   const getCandidateAlerts = (c) => {
     const id = c.id || c._id;
@@ -252,8 +346,8 @@ export const LiveMonitoringPage = () => {
         <div className="overview-kpi-grid">
           {[
             { label: 'Total', value: candidates.length, bg: '#F2F7FF', color: '#0B3268' },
-            { label: 'Online', value: onlineCount, bg: '#ECFDF5', color: '#15803D' },
-            { label: 'Offline', value: offlineCount, bg: '#FEF2F2', color: '#B91C1C' },
+            { label: 'Writing Exam', value: writingCount, bg: '#DCEBFF', color: '#1456A0' },
+            { label: 'Completed', value: completedCount, bg: '#ECFDF5', color: '#15803D' },
             { label: 'Alerts', value: alerts.length, bg: '#FFFBEB', color: '#B45309' },
           ].map((pill) => (
             <div
@@ -272,6 +366,39 @@ export const LiveMonitoringPage = () => {
               <span style={{ fontSize: '1.05rem', fontWeight: 700, color: pill.color }}>{pill.value}</span>
             </div>
           ))}
+        </div>
+
+        {/* Quick Filter Pills */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+          {[
+            { id: 'all', label: `All (${candidates.length})` },
+            { id: 'writing', label: `Writing Exam (${writingCount})` },
+            { id: 'completed', label: `Completed (${completedCount})` },
+            { id: 'offline', label: `Offline (${offlineCount})` },
+          ].map((f) => {
+            const active = statusFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStatusFilter(f.id)}
+                style={{
+                  minHeight: '36px',
+                  padding: '0 0.8rem',
+                  borderRadius: '9999px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  background: active ? '#0B3268' : '#FFFFFF',
+                  color: active ? '#FFFFFF' : '#17243A',
+                  border: active ? '1px solid #0B3268' : '1px solid #DCEBFF',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {f.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -304,15 +431,15 @@ export const LiveMonitoringPage = () => {
                 <tr>
                   <th>Candidate Name</th>
                   <th>USN</th>
-                  <th>Examination</th>
-                  <th>Status</th>
+                  <th>Exam Progress</th>
+                  <th>Connection</th>
                   <th>Last Activity</th>
-                  <th>Alert Information</th>
+                  <th>Alert Info</th>
                   <th style={{ textAlign: 'right' }}>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {candidates.map((c) => {
+                {filteredCandidates.map((c) => {
                   const id = c.id || c._id;
                   const online = c.connection_status === 'online';
                   const cAlerts = getCandidateAlerts(c);
@@ -325,7 +452,7 @@ export const LiveMonitoringPage = () => {
                           {c.student_identifier}
                         </code>
                       </td>
-                      <td style={{ fontSize: '0.82rem', color: '#64748B' }}>{selectedExam?.title || '—'}</td>
+                      <td>{renderExamStateBadge(c)}</td>
                       <td>
                         <span
                           style={{
@@ -341,7 +468,7 @@ export const LiveMonitoringPage = () => {
                         </span>
                       </td>
                       <td style={{ fontSize: '0.8rem', color: '#64748B', whiteSpace: 'nowrap' }}>
-                        {getLastActivity(c)}
+                        {c.exam_status === 'completed' && c.completed_at ? formatISTTime(c.completed_at) : getLastActivity(c)}
                       </td>
                       <td>
                         {cAlerts.length === 0 ? (
@@ -379,7 +506,7 @@ export const LiveMonitoringPage = () => {
 
           {/* Mobile Stacked Cards */}
           <div className="mobile-cards-wrap">
-            {candidates.map((c) => {
+            {filteredCandidates.map((c) => {
               const id = c.id || c._id;
               const online = c.connection_status === 'online';
               const cAlerts = getCandidateAlerts(c);
@@ -416,6 +543,8 @@ export const LiveMonitoringPage = () => {
                       {online ? 'Online' : 'Offline'}
                     </span>
                   </div>
+
+                  <div>{renderExamStateBadge(c)}</div>
 
                   <div style={{ fontSize: '0.78rem', color: '#64748B', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                     <Clock size={13} /> Last activity: {getLastActivity(c)}
@@ -487,6 +616,31 @@ export const LiveMonitoringPage = () => {
                 >
                   {online ? 'Online' : 'Offline'}
                 </span>
+              </div>
+
+              <div className="overview-kpi-grid">
+                <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.6rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Exam State</div>
+                  <div style={{ marginTop: '0.2rem' }}>{renderExamStateBadge(selectedCandidate)}</div>
+                </div>
+                <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.6rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Answered</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0B3268', marginTop: '0.15rem' }}>
+                    {selectedCandidate.answered_count || 0} / {selectedCandidate.total_questions || selectedExam?.question_count || 0}
+                  </div>
+                </div>
+                <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.6rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Started (IST)</div>
+                  <div style={{ fontSize: '0.76rem', color: '#17243A', fontWeight: 500, marginTop: '0.15rem' }}>
+                    {formatISTDateTime(selectedCandidate.started_at || selectedCandidate.registered_at)}
+                  </div>
+                </div>
+                <div style={{ background: '#FFFFFF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.6rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Completed (IST)</div>
+                  <div style={{ fontSize: '0.76rem', color: '#17243A', fontWeight: 500, marginTop: '0.15rem' }}>
+                    {selectedCandidate.completed_at ? formatISTDateTime(selectedCandidate.completed_at) : 'In progress'}
+                  </div>
+                </div>
               </div>
 
               <div>

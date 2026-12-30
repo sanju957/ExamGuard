@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useStudent } from '../../context/StudentContext';
 import examService from '../../services/examService';
 import InstallAppButton from '../../components/common/InstallAppButton';
+import Modal from '../../components/common/Modal';
 import { formatISTDateTime, normalizeExamCode } from '../../utils/formatIST';
 
 export const StudentDashboard = () => {
@@ -18,6 +19,7 @@ export const StudentDashboard = () => {
   const [quickCode, setQuickCode] = useState('');
   const [joiningId, setJoiningId] = useState('');
   const [joinError, setJoinError] = useState('');
+  const [viewResultItem, setViewResultItem] = useState(null);
 
   const studentName = user?.name || session?.studentName || 'Student';
   const studentUsn = user?.usn || session?.studentIdentifier || '';
@@ -220,13 +222,16 @@ export const StudentDashboard = () => {
           <div className="teacher-main-grid">
             {availableExams.map((exam) => {
               const id = exam.id || exam.exam_id;
-              const isActive = exam.status === 'active';
-              const isScheduled = exam.status === 'scheduled';
-              const pillStyle = isActive
-                ? { bg: '#ECFDF5', color: '#15803D', label: 'Available Now' }
+              const matchedResult = previousResults.find((r) => r.exam_id === id);
+              const isCompleted = Boolean(matchedResult);
+              const isScheduled = exam.status === 'scheduled' && !isCompleted;
+              const pillStyle = isCompleted
+                ? { bg: '#ECFDF5', color: '#15803D', label: `Completed • ${matchedResult.correct_count}/${matchedResult.total_questions} (${matchedResult.score_percentage}%)` }
                 : isScheduled
                 ? { bg: '#FFFBEB', color: '#B45309', label: `Scheduled: ${formatISTDateTime(exam.scheduled_start)}` }
-                : { bg: '#DCEBFF', color: '#0B3268', label: 'Completed' };
+                : session?.examId === id
+                ? { bg: '#FFFBEB', color: '#B45309', label: 'In Progress' }
+                : { bg: '#DCEBFF', color: '#0B3268', label: 'Available' };
 
               return (
                 <div
@@ -280,20 +285,37 @@ export const StudentDashboard = () => {
                     </ul>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={isScheduled || Boolean(joiningId)}
-                    onClick={() => handleStartExam({ examCode: exam.exam_code, examId: id })}
-                    className="touch-btn"
-                    style={{
-                      width: '100%',
-                      background: isScheduled ? '#E2E8F0' : '#0B3268',
-                      color: isScheduled ? '#64748B' : '#FFFFFF',
-                      cursor: isScheduled ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    {joiningId === id ? 'Starting...' : isScheduled ? 'Not Started Yet' : 'Start Examination'}
-                  </button>
+                  {isCompleted ? (
+                    <button
+                      type="button"
+                      onClick={() => setViewResultItem(matchedResult)}
+                      className="touch-btn"
+                      style={{
+                        width: '100%',
+                        background: '#ECFDF5',
+                        color: '#15803D',
+                        border: '1px solid #BBF7D0',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      View Result
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isScheduled || Boolean(joiningId)}
+                      onClick={() => handleStartExam({ examCode: exam.exam_code, examId: id })}
+                      className="touch-btn"
+                      style={{
+                        width: '100%',
+                        background: isScheduled ? '#E2E8F0' : '#0B3268',
+                        color: isScheduled ? '#64748B' : '#FFFFFF',
+                        cursor: isScheduled ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {joiningId === id ? 'Starting...' : isScheduled ? 'Not Started Yet' : 'Start Examination'}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -400,6 +422,44 @@ export const StudentDashboard = () => {
           </>
         )}
       </section>
+
+      <Modal
+        isOpen={Boolean(viewResultItem)}
+        onClose={() => setViewResultItem(null)}
+        title="Examination Result"
+        maxWidth="460px"
+      >
+        {viewResultItem && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.88rem' }}>
+            <div style={{ fontWeight: 700, fontSize: '1.02rem', color: '#0B3268' }}>{viewResultItem.exam_title}</div>
+            <div className="overview-kpi-grid">
+              <div style={{ background: '#F2F7FF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Score</div>
+                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#0B3268' }}>
+                  {viewResultItem.correct_count}/{viewResultItem.total_questions}
+                </div>
+              </div>
+              <div style={{ background: '#F2F7FF', border: '1px solid #DCEBFF', borderRadius: '8px', padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Percentage</div>
+                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: viewResultItem.score_percentage >= 40 ? '#15803D' : '#B91C1C' }}>
+                  {viewResultItem.score_percentage}%
+                </div>
+              </div>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#64748B' }}>
+              Submitted: {formatISTDateTime(viewResultItem.submitted_at)}
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewResultItem(null)}
+              className="touch-btn"
+              style={{ width: '100%', background: '#0B3268', color: '#FFFFFF' }}
+            >
+              Close
+            </button>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

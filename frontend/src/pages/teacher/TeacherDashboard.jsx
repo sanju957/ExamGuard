@@ -310,7 +310,7 @@ export const TeacherDashboard = () => {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {candidates.slice(0, 5).map((c) => {
-                const online = c.connection_status === 'online';
+                const isCompleted = c.exam_status === 'completed';
                 return (
                   <div
                     key={c.id || c._id}
@@ -336,11 +336,12 @@ export const TeacherDashboard = () => {
                         fontWeight: 600,
                         padding: '0.15rem 0.55rem',
                         borderRadius: '9999px',
-                        background: online ? '#ECFDF5' : '#FEF2F2',
-                        color: online ? '#15803D' : '#B91C1C',
+                        background: isCompleted ? '#ECFDF5' : '#DCEBFF',
+                        color: isCompleted ? '#15803D' : '#1456A0',
+                        whiteSpace: 'nowrap',
                       }}
                     >
-                      {online ? 'Online' : 'Offline'}
+                      {isCompleted ? 'Completed' : 'Writing Exam'}
                     </span>
                   </div>
                 );

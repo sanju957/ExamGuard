@@ -41,7 +41,7 @@ class DeviceStatusUpdateRequest(BaseModel):
 
 
 class DeviceResponse(BaseModel):
-    """Response model for student device status and telemetry."""
+    """Response model for student device status, telemetry, and live exam progress."""
 
     id: str
     student_name: str
@@ -51,6 +51,14 @@ class DeviceResponse(BaseModel):
     connection_status: str
     last_seen: datetime
     registered_at: Optional[datetime] = None
+    exam_status: Optional[str] = "writing"
+    answered_count: int = 0
+    total_questions: int = 0
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    score: Optional[int] = None
+    percentage: Optional[float] = None
+    passed: Optional[bool] = None
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
