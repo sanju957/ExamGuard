@@ -5,8 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import InstallAppButton from './InstallAppButton';
 
 export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
-  const { user, isAuthenticated, logout } = useAuth();
-  const initial = user?.name ? user.name.trim().charAt(0).toUpperCase() : 'T';
+  const { isAuthenticated, logout } = useAuth();
 
   return (
     <header
@@ -14,11 +13,16 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
       style={{
         height: '56px',
         background: '#FFFFFF',
-        borderBottom: '1px solid #E6F2FE',
+        borderBottom: '1px solid #CFE4FA',
         padding: '0 0.875rem',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '0.5rem',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+      {/* Left: Hamburger + #2B8CEE Shield Badge + ExamGuard */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
         {showTeacherLinks && onMenuToggle && (
           <button
             type="button"
@@ -28,22 +32,32 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
             style={{
               width: '40px',
               height: '40px',
-              borderRadius: '8px',
-              border: '1px solid #E6F2FE',
-              background: '#F4F9FF',
-              color: '#2B8CEE',
+              borderRadius: '12px',
+              border: '1px solid #CFE4FA',
+              background: '#FFFFFF',
+              color: '#1E293B',
+              flexShrink: 0,
             }}
           >
             <Menu size={19} strokeWidth={1.9} />
           </button>
         )}
 
-        <Link to="/teacher/dashboard" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', textDecoration: 'none', minWidth: 0 }}>
+        <Link
+          to="/teacher/dashboard"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.55rem',
+            textDecoration: 'none',
+            minWidth: 0,
+          }}
+        >
           <div
             style={{
-              width: '30px',
-              height: '30px',
-              borderRadius: '8px',
+              width: '36px',
+              height: '36px',
+              borderRadius: '12px',
               background: '#2B8CEE',
               color: '#FFFFFF',
               display: 'flex',
@@ -52,13 +66,13 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
               flexShrink: 0,
             }}
           >
-            <ShieldCheck size={17} strokeWidth={1.9} />
+            <ShieldCheck size={19} strokeWidth={1.9} />
           </div>
           <span
             style={{
-              fontWeight: 700,
-              fontSize: '0.96rem',
-              color: '#2B8CEE',
+              fontWeight: 600,
+              fontSize: '1rem',
+              color: '#1E293B',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -69,52 +83,32 @@ export const Navbar = ({ showTeacherLinks = true, onMenuToggle }) => {
         </Link>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+      {/* Right: Compact InstallAppButton + Logout icon button */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
         <InstallAppButton compact />
 
         {isAuthenticated && (
-          <>
-            <Link
-              to="/teacher/settings"
-              title={user?.name || 'Teacher'}
-              className="hide-on-mobile"
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '9999px',
-                background: '#E6F2FE',
-                color: '#2B8CEE',
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                textDecoration: 'none',
-              }}
-            >
-              {initial}
-            </Link>
-
-            <button
-              type="button"
-              onClick={logout}
-              title="Sign Out"
-              aria-label="Sign Out"
-              style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '8px',
-                border: '1px solid #E6F2FE',
-                background: '#FFFFFF',
-                color: '#2B8CEE',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <LogOut size={17} strokeWidth={1.85} />
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={logout}
+            title="Sign Out"
+            aria-label="Sign Out"
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '12px',
+              border: '1px solid #CFE4FA',
+              background: '#FFFFFF',
+              color: '#1E293B',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              cursor: 'pointer',
+            }}
+          >
+            <LogOut size={17} strokeWidth={1.85} />
+          </button>
         )}
       </div>
     </header>

@@ -8,7 +8,7 @@ export const TeacherLayout = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   return (
-    <div className="app-layout" style={{ background: '#F4F7FB', minHeight: '100vh' }}>
+    <div className="app-layout" style={{ background: '#F4F9FF', minHeight: '100vh', overflowX: 'hidden' }}>
       <Sidebar
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -16,7 +16,7 @@ export const TeacherLayout = () => {
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
       />
 
-      <div className="main-wrapper" style={{ background: '#F4F7FB' }}>
+      <div className="main-wrapper" style={{ background: '#F4F9FF', overflowX: 'hidden' }}>
         <Navbar
           showTeacherLinks={true}
           onMenuToggle={() => setMobileMenuOpen((prev) => !prev)}
